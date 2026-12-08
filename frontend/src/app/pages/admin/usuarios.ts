@@ -42,16 +42,16 @@ import { Avatar } from '../../shared/componentes';
               <td class="d-none d-md-table-cell small">{{ u.email }}</td>
               <td class="d-none d-lg-table-cell small">{{ u.fechaRegistro | date: 'shortDate' }}</td>
               <td>
-                <select class="form-select form-select-sm" style="min-width: 110px" [attr.aria-label]="'Rol de ' + u.alias"
-                        [ngModel]="u.rol" (ngModelChange)="cambiarRol(u, $event)" [disabled]="esYo(u)">
+                <select #selectorRol class="form-select form-select-sm" style="min-width: 110px" [attr.aria-label]="'Rol de ' + u.alias"
+                        [ngModel]="u.rol" (ngModelChange)="cambiarRol(u, $event, selectorRol)" [disabled]="esYo(u)">
                   <option value="USUARIO">USUARIO</option>
                   <option value="ADMIN">ADMIN</option>
                 </select>
               </td>
               <td>
                 <div class="form-check form-switch mb-0">
-                  <input class="form-check-input" type="checkbox" role="switch" [checked]="u.activo" [disabled]="esYo(u)"
-                         [attr.aria-label]="'Cuenta activa de ' + u.alias" (change)="cambiarEstado(u, !u.activo)" />
+                  <input #interruptor class="form-check-input" type="checkbox" role="switch" [checked]="u.activo" [disabled]="esYo(u)"
+                         [attr.aria-label]="'Cuenta activa de ' + u.alias" (change)="cambiarEstado(u, !u.activo, interruptor)" />
                   <span class="small">{{ u.activo ? 'Activa' : 'Inactiva' }}</span>
                 </div>
               </td>
@@ -83,7 +83,7 @@ export class Usuarios {
     const q = this.texto().trim().toLowerCase();
     return this.moderacion.usuarios().filter(
       (u) => (!this.rol() || u.rol === this.rol()) &&
-        (!q || u.nombre.toLowerCase().includes(q) || u.alias.toLowerCase().includes(q) || u.email.includes(q)),
+        (!q || u.nombre.toLowerCase().includes(q) || u.alias.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)),
     );
   });
 
@@ -101,19 +101,25 @@ export class Usuarios {
     return this.sesion.usuario()?.id === u.id;
   }
 
-  /** PATCH /usuarios/{id}/rol. Si ms-usuarios lo rechaza, se recarga la lista para deshacer el cambio en pantalla. */
-  async cambiarRol(u: Usuario, rol: Rol): Promise<void> {
+  /**
+   * PATCH /usuarios/{id}/rol. Si ms-usuarios lo rechaza (por ejemplo, el último
+   * ADMIN), el select vuelve al rol guardado y se recarga la lista.
+   */
+  async cambiarRol(u: Usuario, rol: Rol, selector?: HTMLSelectElement): Promise<void> {
     const r = await this.moderacion.cambiarRol(u.id, rol);
     if (r.ok) return this.avisos.exito(`${u.alias} ahora es ${rol}`);
     this.avisos.error(r.error);
+    // El modelo no cambió, así que Angular no repinta el control: se deshace a mano
+    if (selector) selector.value = u.rol;
     await this.cargar();
   }
 
-  /** PATCH /usuarios/{id}/estado. */
-  async cambiarEstado(u: Usuario, activo: boolean): Promise<void> {
+  /** PATCH /usuarios/{id}/estado. Si ms-usuarios lo rechaza, el interruptor vuelve a su estado. */
+  async cambiarEstado(u: Usuario, activo: boolean, interruptor?: HTMLInputElement): Promise<void> {
     const r = await this.moderacion.cambiarEstado(u.id, activo);
     if (r.ok) return this.avisos.exito(`Cuenta de ${u.alias} ${activo ? 'activada' : 'desactivada'}`);
     this.avisos.error(r.error);
+    if (interruptor) interruptor.checked = u.activo;
     await this.cargar();
   }
 

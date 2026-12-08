@@ -327,8 +327,11 @@ export class TemaDetalle {
       this.formComentario.markAllAsTouched();
       return;
     }
-    const r = await this.foro.comentar(Number(this.id()), this.formComentario.controls.contenido.value);
+    const temaId = Number(this.id());
+    const r = await this.foro.comentar(temaId, this.formComentario.controls.contenido.value);
     if (!r.ok) return this.avisos.error(r.error);
+    // Si mientras se publicaba el usuario abrió otro tema, no se mezcla en su lista
+    if (Number(this.id()) !== temaId) return this.avisos.exito('Comentario publicado');
     this.comentarios.update((l) => [...l, r.valor]);
     this.temaBase.update((t) => (t ? { ...t, comentarios: t.comentarios + 1 } : t));
     this.formComentario.reset();

@@ -99,6 +99,7 @@ export class Panel {
     ]);
     const error = [panel, reportes].find((r) => !r.ok);
     if (error && !error.ok) this.avisos.error(error.error);
+    else if (this.foro.errorCarga()) this.avisos.error(this.foro.errorCarga()!);
     else if (avisar) this.avisos.info('Cifras actualizadas');
   }
 }
