@@ -2,6 +2,28 @@
 
 Cambios relevantes del proyecto. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones usan [versionado semántico](https://semver.org/lang/es/).
 
+## [2.0.0] - 2026-12-08 · Semana 8: "Presentando el desarrollo Full Stack Final"
+
+### Cambiado
+- **El frontend consume los 3 microservicios mediante sus APIs** (ruptura de compatibilidad: ya no funciona sin el backend).
+  - `api/`: `UsuariosApi`, `ForoApi` y `ModeracionApi` (HttpClient, un método por endpoint), interceptor que agrega `X-Usuario-Id` y traducción de los errores del `ErrorResponse`.
+  - Facades asíncronos que guardan los datos en signals con arreglos; las 13 pantallas cargan sus datos desde los microservicios.
+  - URL de cada microservicio configurable al arrancar (`public/config.js`; en Docker, `USUARIOS_URL`, `FORO_URL` y `MODERACION_URL`).
+  - Se eliminan los repositorios en memoria y los datos fijos de la semana 5.
+- **Pruebas del frontend con Karma + Jasmine** en lugar de Vitest: 496 pruebas en 43 archivos, umbral mínimo de 80 % y cobertura de 100 % de líneas.
+- Los 3 microservicios y la plantilla del arquetipo limitan el pool de conexiones a `DB_POOL_MAX` (3 por defecto).
+
+### Agregado
+- **Integración con SonarQube** (`frontend/sonar-project.properties`, `npm run sonar`, `karma-sonar-reporter.js`): 99,0 % de cobertura, 496 pruebas, Quality Gate aprobado y 0 bugs, vulnerabilidades y code smells.
+- `scripts/iniciar-local.ps1`: levanta los 3 microservicios y el frontend en local, sin Docker.
+- ms-foro: el autor puede listar sus propios temas baneados (`GET /temas?autorId=X&estado=BANEADO`). 2 pruebas nuevas.
+- README: tabla de cumplimiento de la pauta de la semana 8, comunicación de cada pantalla con los microservicios, pruebas y cobertura, y evidencias.
+
+### Corregido
+- Usuarios: el rol y el estado vuelven a su valor si ms-usuarios rechaza el cambio; la búsqueda por email no distingue mayúsculas.
+- Panel: avisa si ms-foro no responde.
+- Detalle del tema: un comentario no aparece en otro tema si el usuario cambió de tema mientras se publicaba.
+
 ## [1.1.0] - 2026-11-23
 
 ### Cambiado
@@ -60,6 +82,7 @@ Cambios relevantes del proyecto. El formato sigue [Keep a Changelog](https://kee
   - Guía de despliegue en Play with Docker.
 - Entornos de Postman local y nube, guion del video y README con evidencias.
 
+[2.0.0]: https://github.com/rodolfoulloa/FS3_Exp2_S5_ForoEnLinea/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/rodolfoulloa/FS3_Exp2_S5_ForoEnLinea/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/rodolfoulloa/FS3_Exp2_S5_ForoEnLinea/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/rodolfoulloa/FS3_Exp2_S5_ForoEnLinea/releases/tag/v1.0.0

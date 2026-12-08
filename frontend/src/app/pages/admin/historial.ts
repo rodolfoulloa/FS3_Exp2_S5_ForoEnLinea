@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
 import { ModeracionFacade } from '../../facades/moderacion.facade';
+import { NotificacionService } from '../../services/notificacion.service';
 
 /** VISTA: historial de acciones de moderación. */
 @Component({
@@ -29,6 +30,15 @@ import { ModeracionFacade } from '../../facades/moderacion.facade';
     </div>
   `,
 })
-export class Historial {
+export class Historial implements OnInit {
   protected readonly moderacion = inject(ModeracionFacade);
+  private readonly avisos = inject(NotificacionService);
+
+  /** Carga los datos de la vista desde los microservicios al abrirla. */
+  ngOnInit(): void {
+    // GET /moderacion/acciones en ms-moderacion
+    void this.moderacion.cargarHistorial().then((r) => {
+      if (!r.ok) this.avisos.error(r.error);
+    });
+  }
 }

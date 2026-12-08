@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ModeracionFacade } from '../../facades/moderacion.facade';
 import { TipoContenido } from '../../models/modelos';
@@ -85,7 +85,7 @@ import { sinSoloEspacios } from '../../validators/validadores';
     }
   `,
 })
-export class ContenidoModerado {
+export class ContenidoModerado implements OnInit {
   protected readonly moderacion = inject(ModeracionFacade);
   private readonly avisos = inject(NotificacionService);
   protected readonly pestana = signal<TipoContenido>('TEMA');
@@ -99,15 +99,25 @@ export class ContenidoModerado {
     this.seleccion.set({ tipo, id, texto });
   }
 
-  restaurar(): void {
+  /** Carga los datos de la vista desde los microservicios al abrirla. */
+  ngOnInit(): void {
+    // GET /temas?estado=BANEADO y GET /comentarios?estado=BANEADO en ms-foro
+    void this.moderacion.cargarContenidoModerado().then((r) => {
+      if (!r.ok) this.avisos.error(r.error);
+    });
+  }
+
+  /** POST /moderacion/{temas|comentarios}/{id}/restaurar en ms-moderacion. */
+  async restaurar(): Promise<void> {
     const s = this.seleccion();
     if (!s) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
-    const r = this.moderacion.restaurar(s.tipo, s.id, this.form.controls.motivo.value);
-    r.ok ? this.avisos.exito('Contenido restaurado: vuelve a ser visible en el foro') : this.avisos.error(r.error);
     this.seleccion.set(null);
+    const r = await this.moderacion.restaurar(s.tipo, s.id, this.form.controls.motivo.value);
+    if (r.ok) this.avisos.exito('Contenido restaurado: vuelve a ser visible en el foro');
+    else this.avisos.error(r.error);
   }
 }

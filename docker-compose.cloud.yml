@@ -64,6 +64,12 @@ services:
 
   frontend:
     image: ${DOCKERHUB_USER}/agora-frontend:${VERSION:-1.0.0}
+    # URL pública de cada microservicio: el navegador las consume directamente (CORS).
+    # Vacías = microservicios locales (http://localhost:8081, :8082 y :8083).
+    environment:
+      USUARIOS_URL: ${URL_USUARIOS:-}
+      FORO_URL: ${URL_FORO:-}
+      MODERACION_URL: ${URL_MODERACION:-}
     ports:
       - "${BIND:-0.0.0.0}:${PUERTO_FRONTEND:-80}:80"
     mem_limit: 64m

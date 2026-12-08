@@ -1,6 +1,6 @@
 /**
  * MODELO (arquetipo MVC): interfaces del dominio del foro.
- * Tienen los mismos atributos que las entidades de los microservicios
+ * Tienen los mismos atributos que el JSON que devuelven los microservicios
  * (ms-usuarios, ms-foro y ms-moderacion).
  */
 
@@ -11,45 +11,48 @@ export type MotivoReporte = 'SPAM' | 'OFENSIVO' | 'ACOSO' | 'CONTENIDO_INAPROPIA
 export type EstadoReporte = 'PENDIENTE' | 'RESUELTO' | 'DESCARTADO';
 export type TipoAccion = 'BANEAR' | 'RESTAURAR';
 
-/** Todo registro guardado en un repositorio tiene un ID numérico. */
+/** Todo registro de los microservicios tiene un ID numérico. */
 export interface ConId {
   id: number;
 }
 
+/** Usuario de ms-usuarios (UsuarioResponse). La contraseña nunca sale del microservicio. */
 export interface Usuario extends ConId {
   nombre: string;
   alias: string;
   email: string;
-  /**
-   * En esta entrega el frontend funciona sin backend, así que la contraseña
-   * de demostración se guarda en el arreglo. En ms-usuarios se guarda con BCrypt.
-   */
-  password: string;
   rol: Rol;
   activo: boolean;
-  biografia?: string;
+  biografia?: string | null;
   fechaRegistro: string;
 }
 
+/** Categoría de ms-foro (CategoriaResponse), con la cantidad de temas activos. */
 export interface Categoria extends ConId {
   nombre: string;
   descripcion: string;
   /** Nombre del ícono de Bootstrap Icons. */
   icono: string;
   color: string;
+  temas?: number;
 }
 
+/** Tema de ms-foro (TemaResponse). */
 export interface Tema extends ConId {
   titulo: string;
   contenido: string;
   categoriaId: number;
+  /** Nombre de la categoría (campo "categoria" del JSON). */
+  categoria?: string;
   autorId: number;
   autorAlias: string;
   estado: EstadoContenido;
-  motivoBaneo?: string;
+  motivoBaneo?: string | null;
   vistas: number;
+  /** Cantidad de comentarios activos. */
+  comentarios?: number;
   fechaCreacion: string;
-  fechaActualizacion?: string;
+  fechaActualizacion?: string | null;
 }
 
 export interface Comentario extends ConId {

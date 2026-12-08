@@ -1,15 +1,17 @@
 # Ágora · Sistema de Foros en Línea
 
-DSY2205 Desarrollo Full Stack III · Experiencia 2 · Semana 5 · Actividad sumativa *"Desarrollando nuestro proyecto bajo lineamientos empresariales"*.
+DSY2205 Desarrollo Full Stack III · **Experiencia 3 · Semana 8** · Actividad sumativa *"Presentando el desarrollo Full Stack Final"*. Continúa la sumativa de la Experiencia 2 (semana 5, *"Desarrollando nuestro proyecto bajo lineamientos empresariales"*).
 
 **Ágora** es un foro en línea con **6 categorías** de temas (Tecnología, Videojuegos, Cine y Series, Deportes, Música y Ciencia) y **2 roles**: `USUARIO` y `ADMIN`. Se compone de:
 
 - **3 microservicios** Spring Boot generados con un **arquetipo Maven propio**, con CRUD sobre **Oracle Autonomous Database** y probados con **Postman**.
-- Un **frontend Angular 22.3 + Bootstrap 5.3** responsive. Funciona por separado, con datos en arreglos, como pide la pauta.
+- Un **frontend Angular 22.3 + Bootstrap 5.3** responsive que **consume los 3 microservicios mediante sus APIs** y guarda los datos en arreglos (signals) de Angular.
+- **Pruebas unitarias del frontend con Karma + Jasmine** (496 pruebas) y **cobertura medida en SonarQube: 99,0 %** (100 % de líneas), con el Quality Gate aprobado.
 - **Docker**: imágenes publicadas en Docker Hub (Container Registry) y desplegadas en la nube en **https://agora.ulloa.cc** (servidor propio con Docker y HTTPS de Cloudflare; Play with Docker fue dado de baja el 1 de marzo de 2026).
 
 | Versión | Fecha | Contenido |
 |---|---|---|
+| `v2.0.0` | 2026-12-08 | **Semana 8:** el frontend consume los 3 microservicios, pruebas con Karma (496) y cobertura en SonarQube (99,0 %) |
 | `v1.1.0` | 2026-11-23 | Despliegue en la nube en [agora.ulloa.cc](https://agora.ulloa.cc) y pool de conexiones acotado para Oracle Always Free |
 | `v1.0.1` | 2026-11-21 | Imágenes publicadas en [Docker Hub](https://hub.docker.com/u/rodolfoulloa) y corrección del script de publicación |
 | `v1.0.0` | 2026-11-21 | Entrega de la semana 5 (ver [CHANGELOG](CHANGELOG.md)) |
@@ -18,7 +20,7 @@ DSY2205 Desarrollo Full Stack III · Experiencia 2 · Semana 5 · Actividad suma
 ## Contenido
 
 1. [Arquitectura](#arquitectura)
-2. [Cumplimiento de la pauta](#cumplimiento-de-la-pauta)
+2. [Cumplimiento de la pauta](#cumplimiento-de-la-pauta) (semana 8 y semana 5)
 3. [Estructura del repositorio](#estructura-del-repositorio)
 4. [Arquetipo Maven](#arquetipo-maven)
 5. [Microservicios](#microservicios)
@@ -29,7 +31,7 @@ DSY2205 Desarrollo Full Stack III · Experiencia 2 · Semana 5 · Actividad suma
 10. [Docker y despliegue en la nube](#docker-y-despliegue-en-la-nube)
 11. [Git: Git Flow y Trunk Based Development](#git-git-flow-y-trunk-based-development)
 12. [Cómo ejecutar](#cómo-ejecutar)
-13. [Pruebas](#pruebas)
+13. [Pruebas y cobertura (Karma y SonarQube)](#pruebas-y-cobertura-karma-y-sonarqube)
 14. [Evidencias](#evidencias)
 15. [Entregables](#entregables)
 
@@ -37,10 +39,11 @@ DSY2205 Desarrollo Full Stack III · Experiencia 2 · Semana 5 · Actividad suma
 
 ```mermaid
 flowchart LR
-    U["Navegador"] -->|":80 / :4200"| FE["frontend<br/>Angular 22 + nginx<br/>datos en arreglos"]
-    PM["Postman / Newman"] -->|"REST JSON :8081"| MU["ms-usuarios<br/>usuarios y login"]
-    PM -->|"REST JSON :8082"| MF["ms-foro<br/>temas y comentarios"]
-    PM -->|"REST JSON :8083"| MM["ms-moderacion<br/>reportes y baneos"]
+    U["Navegador"] -->|":4200"| FE["frontend<br/>Angular 22<br/>facades + signals"]
+    FE -->|"HttpClient + X-Usuario-Id<br/>REST JSON :8081"| MU["ms-usuarios<br/>usuarios y login"]
+    FE -->|"REST JSON :8082"| MF["ms-foro<br/>temas y comentarios"]
+    FE -->|"REST JSON :8083"| MM["ms-moderacion<br/>reportes y baneos"]
+    PM["Postman / Newman"] -.->|"pruebas de las APIs"| MU
     MF -->|"GET /usuarios/{id}"| MU
     MM -->|"valida rol ADMIN"| MU
     MM -->|"PATCH .../moderacion"| MF
@@ -50,10 +53,23 @@ flowchart LR
 ```
 
 - Cada microservicio es **dueño de sus tablas** (prefijo `FORO_`) y se comunica con los demás solo por REST, mediante clientes `RestClient` (patrón Proxy).
-- El frontend no consume la API: la pauta pide manejar la información con **arreglos de Angular** y que frontend y backend **funcionen por separado**. Sus arreglos tienen los mismos datos que cargan los microservicios en Oracle.
-- Quien hace una solicitud protegida se identifica con el header `X-Usuario-Id` (el `id` que devuelve el login). Cada microservicio valida el rol contra ms-usuarios.
+- **El frontend consume los 3 microservicios** (semana 8). Los servicios `UsuariosApi`, `ForoApi` y `ModeracionApi` hacen las llamadas HTTP; los facades guardan los datos en **signals con arreglos** de Angular y las vistas los muestran. En la semana 5 la pauta pedía lo contrario (frontend y backend por separado, con datos fijos en arreglos).
+- La URL de cada microservicio se define al arrancar (`public/config.js`; en Docker, `USUARIOS_URL`, `FORO_URL` y `MODERACION_URL`). Por defecto son los microservicios locales: `http://localhost:8081`, `:8082` y `:8083`.
+- Quien hace una solicitud protegida se identifica con el header `X-Usuario-Id` (el `id` que devuelve el login). En el frontend lo agrega un **interceptor HTTP**. Cada microservicio valida el rol contra ms-usuarios.
 
 ## Cumplimiento de la pauta
+
+### Semana 8: *"Presentando el desarrollo Full Stack Final"*
+
+| # | Criterio | Pts | Dónde se cumple |
+|---|---|---|---|
+| 1 | Git colaborativo, patrón de diseño en el frontend y arquetipo en el backend | 10 | **Git Flow** con ramas `feature/*` (`feature/backend-pool-local`, `feature/frontend-api`, `feature/pruebas-karma-sonar`), `release/2.0.0` y tags en GitHub ([sección Git](#git-git-flow-y-trunk-based-development)). Frontend con **MVC + Facade**, Proxy, Observer, Strategy e Interceptor ([patrones](#patrones-de-diseño)). Los 3 microservicios generados con `microservicio-arquetipo` ([arquetipo](#arquetipo-maven)) |
+| 2 | Pruebas unitarias para verificar el 80 % de cobertura mediante SonarQube | 35 | **Karma + Jasmine: 496 pruebas** en 43 archivos, sin fallas. **SonarQube** (proyecto `agora-frontend`, en local): **99,0 % de cobertura** (100 % de líneas y 96,2 % de condiciones), 496 pruebas importadas, Quality Gate aprobado, **0 bugs, 0 vulnerabilidades y 0 code smells**. Ver [Pruebas y cobertura](#pruebas-y-cobertura-karma-y-sonarqube) y [evidencias](#semana-8-karma-y-sonarqube) |
+| 3 | Los 3 microservicios con Spring Boot, el arquetipo y comunicados con el frontend mediante las APIs | 30 | `ms-usuarios`, `ms-foro` y `ms-moderacion` sobre Oracle. **El frontend consume los 3**: login, registro, recuperación y perfil (ms-usuarios); categorías, búsqueda, temas y comentarios (ms-foro); reportes, baneos, historial y panel (ms-moderacion). Ver [Comunicación con los microservicios](#comunicación-con-los-microservicios) |
+| 4 | Frontend y backend con las características solicitadas | 10 | 4 pantallas de acceso y 13 internas con validaciones (contraseña con **6 reglas**), 2 roles con guards, responsive con la grilla de 12 columnas, diseño propio, Bootstrap; backend con respuestas JSON y errores uniformes. Todo se ejecuta **en local, sin Docker** ([cómo ejecutar](#cómo-ejecutar)) |
+| 5 | Presentación en video (máximo 10 minutos) | 15 | Video en Kaltura: ejecución local del frontend y los 3 microservicios, pruebas con Karma, cobertura en SonarQube, funcionalidades de ambos roles y comunicación con el backend |
+
+### Semana 5: *"Desarrollando nuestro proyecto bajo lineamientos empresariales"*
 
 | # | Criterio | Pts | Dónde se cumple |
 |---|---|---|---|
@@ -61,7 +77,7 @@ flowchart LR
 | 2 | Front-end adaptado a 3 tamaños de pantalla | 5 | Grilla de 12 columnas de Bootstrap: `col-12` (móvil), `col-md-6` (tablet) y `col-lg-4`/`col-xl-*` (escritorio). Menú colapsable con el JS de Bootstrap. [Evidencias](#responsive-3-tamaños) |
 | 3 | Todas las pantallas y formularios con validaciones | 10 | Inicio de sesión, registro, recuperar contraseña (2 pasos), modificación de perfil y 13 pantallas internas, con validaciones HTML (`required`, `maxlength`, `type=email`) y de Angular (Reactive Forms). Contraseña con **6 reglas** |
 | 4 | Diseño CSS de toda la aplicación | 5 | Marca propia (nombre Ágora, logo SVG, paleta y tipografías) en `frontend/src/styles.css` sobre Bootstrap |
-| 5 | Lógica de negocio del frontend con 2 roles y arreglos | 20 | Facades con las mismas reglas de los microservicios sobre arreglos (`data/datos-iniciales.ts` y repositorios en memoria); guards por rol; panel exclusivo de ADMIN |
+| 5 | Lógica de negocio del frontend con 2 roles y arreglos | 20 | Facades con las mismas reglas de los microservicios sobre arreglos; guards por rol; panel exclusivo de ADMIN. Desde la semana 8 los arreglos se cargan desde los microservicios |
 | 6 | 3 microservicios Spring Boot con el arquetipo y Postman | 20 | `ms-usuarios`, `ms-foro` y `ms-moderacion`: **111 solicitudes y 189 aserciones** en Postman, todas aprobadas |
 | 7 | Microservicios integrados con Oracle Cloud | 12 | Los 3 microservicios trabajan contra Oracle Autonomous Database (7 tablas `FORO_*`) con wallet mTLS |
 | 8 | Ejecución en el Cloud de Docker | 16 | Imágenes en Docker Hub y despliegue con `docker-compose.cloud.yml` en un servidor propio, con URLs públicas en `agora*.ulloa.cc` ([guía](docs/despliegue-nube.md)) |
@@ -140,7 +156,23 @@ Angular **22.3** con componentes standalone, signals y Reactive Forms; **Bootstr
 | Eliminar contenido ajeno, banear y restaurar | | | ✓ |
 | Bandeja de reportes, usuarios e historial | | | ✓ |
 
-Los **guards** (`autenticadoGuard`, `adminGuard` e `invitadoGuard`) aplican estos privilegios en las rutas, y los facades los vuelven a validar en cada operación.
+Los **guards** (`autenticadoGuard`, `adminGuard` e `invitadoGuard`) aplican estos privilegios en las rutas, y cada microservicio los vuelve a validar con el header `X-Usuario-Id`.
+
+### Comunicación con los microservicios
+
+Cada pantalla obtiene y guarda la información a través de las APIs. Las vistas solo hablan con un facade, que llama al servicio de API y deja el resultado en un arreglo (signal):
+
+| Pantalla | Facade | Microservicio y endpoints |
+|---|---|---|
+| Inicio de sesión, registro, recuperar contraseña | `SesionFacade` | **ms-usuarios**: `POST /auth/login`, `/auth/registro`, `/auth/recuperar`, `/auth/restablecer` |
+| Modificación de perfil | `SesionFacade` | **ms-usuarios**: `PUT /usuarios/{id}`, `PUT /usuarios/{id}/password`, `DELETE /usuarios/{id}` |
+| Portada, categoría, búsqueda, mis temas | `ForoFacade` | **ms-foro**: `GET /categorias`, `GET /temas?q=&categoriaId=&autorId=&estado=` |
+| Detalle del tema | `ForoFacade` | **ms-foro**: `GET /temas/{id}` (suma una visita; 410 si fue baneado), `GET/POST /temas/{id}/comentarios`, `PUT/DELETE /comentarios/{id}`, `DELETE /temas/{id}` · **ms-moderacion**: `POST /reportes` |
+| Publicar y editar tema | `ForoFacade` | **ms-foro**: `GET /temas/{id}/estado`, `POST /temas`, `PUT /temas/{id}` |
+| Panel, reportes, contenido moderado, historial | `ModeracionFacade` | **ms-moderacion**: `GET /moderacion/resumen`, `GET /reportes`, `PATCH /reportes/{id}/descartar`, `POST /moderacion/{temas\|comentarios}/{id}/banear\|restaurar`, `GET /moderacion/acciones` · **ms-foro**: `GET /temas?estado=BANEADO`, `GET /comentarios?estado=BANEADO` |
+| Usuarios | `ModeracionFacade` | **ms-usuarios**: `GET /usuarios`, `PATCH /usuarios/{id}/rol`, `PATCH /usuarios/{id}/estado`, `DELETE /usuarios/{id}` |
+
+Los errores de los microservicios (400 con el detalle de cada campo, 401, 403, 404, 409, 410 y 503) se traducen a mensajes para el usuario (`api/api-error.ts`). Si un microservicio no responde, la pantalla avisa que no se pudo conectar con el servidor.
 
 ### Validaciones
 
@@ -164,14 +196,15 @@ Los **guards** (`autenticadoGuard`, `adminGuard` e `invitadoGuard`) aplican esto
 | Patrón | Backend (los 3 microservicios) | Frontend |
 |---|---|---|
 | **Arquetipo** | `microservicio-arquetipo` 1.1.0 (Maven) | **MVC**: modelos (`models/`), vistas (`pages/`) y controladores (facades y rutas) |
-| **Template Method** | `AbstractCrudService` define el CRUD; cada servicio implementa `copiarDatos()`, `nombreRecurso()` y `validarAntesDeGuardar()` | `RepositorioMemoria<T>`: CRUD genérico que los repositorios concretos solo configuran |
+| **Template Method** | `AbstractCrudService` define el CRUD; cada servicio implementa `copiarDatos()`, `nombreRecurso()` y `validarAntesDeGuardar()` | — |
 | **Observer** | `ApplicationEventPublisher` → `AuditoriaListener` → `GET /auditoria` | Signals y `computed` de Angular: las vistas se actualizan solas |
 | **Facade** | — | `SesionFacade`, `ForoFacade` y `ModeracionFacade`: única puerta de entrada de las vistas |
-| **Repository** | `JpaRepository` de Spring Data | Repositorios en memoria sobre arreglos |
+| **Repository** | `JpaRepository` de Spring Data | — |
 | **Strategy** | `ModeracionStrategy` (tema o comentario) en ms-moderacion | Estrategias de moderación por tipo de contenido en `ModeracionFacade` |
 | **Builder** | Entidades y `ErrorResponse` | — |
 | **Factory** | `UsuarioFactory`, `ForoFactory` y `ModeracionFactory` | — |
-| **Proxy / Gateway** | `UsuarioClient` y `ForoClient` (`RestClient`) | — |
+| **Proxy / Gateway** | `UsuarioClient` y `ForoClient` (`RestClient`) | `UsuariosApi`, `ForoApi` y `ModeracionApi` (`HttpClient`): un método por endpoint |
+| **Interceptor** | — | `usuarioIdInterceptor`: agrega `X-Usuario-Id` a cada solicitud a los microservicios |
 | **Singleton** | Beans de Spring | `@Injectable({ providedIn: 'root' })` |
 | **Decorator** | Anotaciones de Spring | `@Component`, `@Injectable` y `@Pipe` |
 
@@ -288,7 +321,17 @@ Este proyecto es una **entrega por versiones** en un **monorepositorio** que re�
 
 ## Cómo ejecutar
 
-### Con Docker (recomendado)
+### En local, sin Docker (semana 8)
+
+La pauta de la semana 8 pide ejecutar y comprobar todo en local. Requisitos: Java 21, Node.js 22, el `.env` con `DB_PASSWORD` y el wallet de Oracle en `.\wallet`.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\iniciar-local.ps1
+```
+
+El script abre una ventana por componente: `ms-usuarios` (8081), luego `ms-foro` (8082) y `ms-moderacion` (8083) con Maven, y el frontend con `ng serve` en **http://localhost:4200**, que consume los 3 microservicios locales.
+
+### Con Docker
 
 ```powershell
 copy .env.example .env          # completar DB_PASSWORD
@@ -314,23 +357,74 @@ cd ms-moderacion; .\mvnw.cmd spring-boot:run
 cd frontend; npm install; npm start
 ```
 
-## Pruebas
+## Pruebas y cobertura (Karma y SonarQube)
 
 | Componente | Herramienta | Pruebas |
 |---|---|---|
+| **Frontend** | **Karma + Jasmine** (Chrome sin interfaz) con cobertura de Istanbul | **496** en 43 archivos |
 | Arquetipo | Prueba de integración del arquetipo (`mvnw install`) | 21 (sobre el proyecto que genera) |
 | ms-usuarios | JUnit 5 + MockMvc + Mockito | 55 |
-| ms-foro | JUnit 5 + MockMvc + Mockito + MockRestServiceServer | 39 |
+| ms-foro | JUnit 5 + MockMvc + Mockito + MockRestServiceServer | 41 |
 | ms-moderacion | JUnit 5 + MockMvc + Mockito + MockRestServiceServer | 30 |
-| Frontend | Vitest (facades, validadores y guards) | 34 |
 | API contra Oracle | Postman/Newman | 111 solicitudes y 189 aserciones |
+
+### Pruebas del frontend con Karma
+
+- **Configuración:** [`frontend/karma.conf.js`](frontend/karma.conf.js) y el builder `@angular/build:karma` en `angular.json` (reemplaza a Vitest, el runner por defecto de Angular 22). Jasmine en Chrome sin interfaz, **orden aleatorio** y cobertura con `karma-coverage`. Tiene un **umbral mínimo de 80 %**: si la cobertura baja de ese valor, `ng test` falla.
+- **Qué se prueba:** los 3 servicios de API (método, URL, parámetros y body de cada endpoint con `HttpTestingController`), el interceptor, la traducción de errores, la sesión, los 3 facades (con las APIs simuladas), los guards por rol, los validadores, **las 22 vistas** (formularios, validaciones, cada rol, errores del backend y navegación), el layout, los componentes compartidos y las rutas con la configuración real.
+- **Dobles de prueba:** [`frontend/src/testing/`](frontend/src/testing) tiene APIs falsas con espías de Jasmine y datos con el mismo formato JSON de los microservicios. Así los facades y las vistas se prueban con su lógica real, sin HTTP.
+
+| Métrica (Istanbul) | Resultado |
+|---|---|
+| Sentencias | 99,9 % (1029/1030) |
+| Ramas | 96,23 % (281/292) |
+| Funciones | 99,69 % (328/329) |
+| **Líneas** | **100 % (826/826)** |
+
+### Cobertura en SonarQube (en local)
+
+[`frontend/sonar-project.properties`](frontend/sonar-project.properties) define el proyecto `agora-frontend`: fuentes, pruebas, la cobertura de Istanbul (`coverage/frontend/lcov.info`) y los resultados de cada prueba (`coverage/frontend/sonar-pruebas.xml`, generado por [`karma-sonar-reporter.js`](frontend/karma-sonar-reporter.js)). El scanner es una dependencia de desarrollo (`@sonar/scan`) y el token se entrega en la variable `SONAR_TOKEN`, nunca en el repositorio.
+
+| SonarQube | Resultado |
+|---|---|
+| Cobertura | **99,0 %** (líneas 100 %, condiciones 96,2 %) |
+| Pruebas unitarias | **496**, 0 errores y 0 fallas |
+| Bugs · vulnerabilidades · code smells · security hotspots | **0 · 0 · 0 · 0** |
+| Duplicación | 0 % |
+| Confiabilidad · seguridad · mantenibilidad | **A · A · A** |
+| Quality Gate | **Aprobado** |
+
+El primer análisis encontró 19 observaciones menores (cargas asíncronas en constructores, promesas sin manejar y 4 pruebas sin aserción explícita). Se corrigieron antes de la entrega.
+
+```powershell
+cd frontend
+npm run test:ci                  # Karma: 496 pruebas + coverage/frontend (html, lcov y resultados para SonarQube)
+$env:SONAR_TOKEN = "tu_token"    # My Account > Security > Generate Tokens en http://localhost:9000
+npm run sonar                    # análisis en http://localhost:9000/dashboard?id=agora-frontend
+```
+
+El reporte HTML de la cobertura queda en `frontend/coverage/frontend/index.html`.
+
+### Backend
 
 ```powershell
 cd ms-usuarios; .\mvnw.cmd test
-cd frontend;   npx ng test --watch=false
 ```
 
 ## Evidencias
+
+### Semana 8: Karma y SonarQube
+
+Karma ejecuta las 496 pruebas y genera la cobertura con Istanbul:
+
+![Karma: 496 pruebas aprobadas y resumen de cobertura](docs/evidencias/s8-01-karma-pruebas.png)
+![Reporte de cobertura de Istanbul por carpeta](docs/evidencias/s8-02-cobertura-karma.png)
+
+SonarQube importa la cobertura y los resultados de las pruebas:
+
+![SonarQube: resumen del proyecto agora-frontend con el Quality Gate aprobado](docs/evidencias/s8-03-sonarqube-resumen.jpg)
+![SonarQube: cobertura por archivo](docs/evidencias/s8-04-sonarqube-cobertura.jpg)
+![SonarQube: cobertura de líneas y condiciones, y 496 pruebas unitarias](docs/evidencias/s8-05-sonarqube-pruebas.jpg)
 
 ### Responsive: 3 tamaños
 
@@ -413,4 +507,4 @@ cd frontend;   npx ng test --watch=false
 
 - **ZIP** con el código fuente: frontend Angular, los 3 microservicios, los scripts de Oracle (`sql/`) y el código fuente del arquetipo. Sin `node_modules`, `target`, wallet ni credenciales.
 - **Repositorio Git:** https://github.com/rodolfoulloa/FS3_Exp2_S5_ForoEnLinea
-- **Video** de 7 a 10 minutos en Kaltura.
+- **Video** en Kaltura (máximo 10 minutos): ejecución local, pruebas con Karma, cobertura en SonarQube y funcionalidades del frontend y del backend.

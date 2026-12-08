@@ -1,11 +1,11 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, OnInit, signal, untracked } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { ForoFacade } from '../../facades/foro.facade';
+import { ForoFacade, TemaVista } from '../../facades/foro.facade';
 import { ModeracionFacade } from '../../facades/moderacion.facade';
 import { SesionFacade } from '../../facades/sesion.facade';
-import { MOTIVOS_REPORTE, MotivoReporte, TipoContenido } from '../../models/modelos';
+import { Comentario, MOTIVOS_REPORTE, MotivoReporte, TipoContenido } from '../../models/modelos';
 import { NotificacionService } from '../../services/notificacion.service';
 import { Avatar, ErrorCampo } from '../../shared/componentes';
 import { TiempoRelativoPipe } from '../../shared/tiempo-relativo.pipe';
@@ -90,7 +90,7 @@ interface Objetivo {
                             <button class="btn btn-sm btn-link p-0 me-2" type="button" (click)="editar(c.id, c.contenido)">Editar</button>
                           }
                           @if ((esAutor(c.autorId) || sesion.esAdmin()) && editandoId() !== c.id) {
-                            <button class="btn btn-sm btn-link text-danger p-0 me-2" type="button" (click)="eliminarComentario(c.id)">Eliminar</button>
+                            <button class="btn btn-sm btn-link text-danger p-0 me-2" type="button" (click)="eliminarComentario(c)">Eliminar</button>
                           }
                           @if (sesion.conectado() && !esAutor(c.autorId)) {
                             <button class="btn btn-sm btn-link text-body-secondary p-0 me-2" type="button" title="Reportar" (click)="abrirReporte('COMENTARIO', c.id, c.contenido)"><i class="bi bi-flag"></i></button>
@@ -157,6 +157,19 @@ interface Objetivo {
             </aside>
           </div>
         }
+      } @else if (removido(); as mensajeRemovido) {
+        <!-- ms-foro responde 410 cuando el tema fue baneado -->
+        <div class="vacio card bg-white">
+          <i class="bi bi-slash-circle d-block mb-2"></i>
+          <h1 class="h4">Este tema fue removido por moderación</h1>
+          <p class="mb-3">{{ mensajeRemovido }}</p>
+          <a routerLink="/" class="btn btn-primary">Volver al inicio</a>
+        </div>
+      } @else if (cargando()) {
+        <div class="text-center py-5 text-body-secondary">
+          <div class="spinner-border text-primary mb-2" role="status"></div>
+          <p>Cargando el tema…</p>
+        </div>
       } @else {
         <div class="vacio card bg-white">
           <i class="bi bi-question-circle d-block mb-2"></i>
@@ -229,7 +242,7 @@ interface Objetivo {
     }
   `,
 })
-export class TemaDetalle {
+export class TemaDetalle implements OnInit {
   protected readonly sesion = inject(SesionFacade);
   private readonly foro = inject(ForoFacade);
   private readonly moderacion = inject(ModeracionFacade);
@@ -245,15 +258,17 @@ export class TemaDetalle {
   protected readonly reportando = signal<Objetivo | null>(null);
   protected readonly moderando = signal<Objetivo | null>(null);
 
+  /** Tema y comentarios obtenidos de ms-foro (signals: la vista se actualiza sola). */
+  private readonly temaBase = signal<TemaVista | null>(null);
+  /** El tema con su categoría resuelta (si las categorías llegan después, se actualiza solo). */
   protected readonly tema = computed(() => {
-    // Se relee cuando cambian temas o comentarios (Observer)
-    this.foro.temasActivos();
-    return this.foro.tema(Number(this.id()));
+    const t = this.temaBase();
+    return t ? this.foro.conCategoria(t) : null;
   });
-  protected readonly comentarios = computed(() => {
-    this.foro.temasActivos();
-    return this.foro.comentariosDe(Number(this.id()));
-  });
+  protected readonly comentarios = signal<Comentario[]>([]);
+  protected readonly cargando = signal(true);
+  /** Mensaje de ms-foro cuando el tema fue baneado (HTTP 410). */
+  protected readonly removido = signal<string | null>(null);
 
   protected readonly formComentario = this.fb.group({
     contenido: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(1000), sinSoloEspacios()]],
@@ -272,25 +287,56 @@ export class TemaDetalle {
     motivo: ['', [Validators.required, Validators.minLength(10), Validators.maxLength(300), sinSoloEspacios()]],
   });
 
+  /** Las categorías (GET /categorias) se cargan al abrir la vista si aún no están. */
+  ngOnInit(): void {
+    if (this.foro.categorias().length === 0) void this.foro.cargar();
+  }
+
   constructor() {
-    // Cada vez que se abre un tema distinto se suma una visita
+    // Cada vez que cambia el :id se consulta el tema (GET /temas/{id} suma una visita) y sus comentarios
     effect(() => {
       const id = Number(this.id());
-      untracked(() => this.foro.sumarVista(id));
+      untracked(() => void this.cargar(id));
     });
+  }
+
+  /** GET /temas/{id} y GET /temas/{id}/comentarios en ms-foro. */
+  private async cargar(id: number): Promise<void> {
+    this.cargando.set(true);
+    this.removido.set(null);
+    const r = await this.foro.verTema(id);
+    if (r.ok) {
+      this.temaBase.set(r.valor);
+      await this.cargarComentarios(id);
+    } else {
+      this.temaBase.set(null);
+      if (r.error.includes('removido por moderación')) this.removido.set(r.error);
+    }
+    this.cargando.set(false);
+  }
+
+  private async cargarComentarios(id: number): Promise<void> {
+    const r = await this.foro.comentariosDe(id);
+    if (r.ok) this.comentarios.set(r.valor);
   }
 
   protected esAutor(autorId: number): boolean {
     return this.sesion.usuario()?.id === autorId;
   }
 
-  comentar(): void {
+  /** POST /temas/{id}/comentarios. */
+  async comentar(): Promise<void> {
     if (this.formComentario.invalid) {
       this.formComentario.markAllAsTouched();
       return;
     }
-    const r = this.foro.comentar(Number(this.id()), this.formComentario.controls.contenido.value);
+    const temaId = Number(this.id());
+    const r = await this.foro.comentar(temaId, this.formComentario.controls.contenido.value);
     if (!r.ok) return this.avisos.error(r.error);
+    // Si mientras se publicaba el usuario abrió otro tema, no se mezcla en su lista
+    if (Number(this.id()) !== temaId) return this.avisos.exito('Comentario publicado');
+    this.comentarios.update((l) => [...l, r.valor]);
+    this.temaBase.update((t) => (t ? { ...t, comentarios: t.comentarios + 1 } : t));
     this.formComentario.reset();
     this.avisos.exito('Comentario publicado');
   }
@@ -300,27 +346,34 @@ export class TemaDetalle {
     this.editandoId.set(id);
   }
 
-  guardarEdicion(): void {
+  /** PUT /comentarios/{id}. */
+  async guardarEdicion(): Promise<void> {
     const id = this.editandoId();
     if (id == null || this.formEdicion.invalid) return;
-    const r = this.foro.editarComentario(id, this.formEdicion.controls.contenido.value);
+    const r = await this.foro.editarComentario(id, this.formEdicion.controls.contenido.value);
     if (!r.ok) return this.avisos.error(r.error);
+    this.comentarios.update((l) => l.map((c) => (c.id === id ? r.valor : c)));
     this.editandoId.set(null);
     this.avisos.exito('Comentario actualizado');
   }
 
-  eliminarComentario(id: number): void {
+  /** DELETE /comentarios/{id} (el autor o un ADMIN). */
+  async eliminarComentario(comentario: Comentario): Promise<void> {
     if (!confirm('¿Eliminar este comentario?')) return;
-    const r = this.foro.eliminarComentario(id);
-    r.ok ? this.avisos.exito('Comentario eliminado') : this.avisos.error(r.error);
+    const r = await this.foro.eliminarComentario(comentario);
+    if (!r.ok) return this.avisos.error(r.error);
+    this.comentarios.update((l) => l.filter((c) => c.id !== comentario.id));
+    this.temaBase.update((t) => (t ? { ...t, comentarios: Math.max(0, t.comentarios - 1) } : t));
+    this.avisos.exito('Comentario eliminado');
   }
 
-  eliminarTema(): void {
+  /** DELETE /temas/{id} (el autor o un ADMIN). */
+  async eliminarTema(): Promise<void> {
     if (!confirm('¿Eliminar este tema y todos sus comentarios?')) return;
-    const r = this.foro.eliminarTema(Number(this.id()));
+    const r = await this.foro.eliminarTema(Number(this.id()));
     if (!r.ok) return this.avisos.error(r.error);
     this.avisos.exito('Tema eliminado');
-    this.router.navigate(['/']);
+    void this.router.navigate(['/']);
   }
 
   abrirReporte(tipo: TipoContenido, id: number, texto: string): void {
@@ -328,7 +381,8 @@ export class TemaDetalle {
     this.reportando.set({ tipo, id, texto });
   }
 
-  enviarReporte(): void {
+  /** POST /reportes en ms-moderacion. */
+  async enviarReporte(): Promise<void> {
     const obj = this.reportando();
     if (!obj) return;
     if (this.formReporte.invalid) {
@@ -336,9 +390,10 @@ export class TemaDetalle {
       return;
     }
     const { motivo, detalle } = this.formReporte.getRawValue();
-    const r = this.foro.reportar(obj.tipo, obj.id, motivo as MotivoReporte, detalle);
+    const r = await this.foro.reportar(obj.tipo, obj.id, motivo as MotivoReporte, detalle);
     this.reportando.set(null);
-    r.ok ? this.avisos.exito('Gracias. Un administrador revisará tu reporte') : this.avisos.error(r.error);
+    if (r.ok) this.avisos.exito('Gracias. Un administrador revisará tu reporte');
+    else this.avisos.error(r.error);
   }
 
   abrirModeracion(tipo: TipoContenido, id: number, texto: string): void {
@@ -346,16 +401,25 @@ export class TemaDetalle {
     this.moderando.set({ tipo, id, texto });
   }
 
-  banear(): void {
+  /** POST /moderacion/{temas|comentarios}/{id}/banear en ms-moderacion (solo ADMIN). */
+  async banear(): Promise<void> {
     const obj = this.moderando();
     if (!obj) return;
     if (this.formModeracion.invalid) {
       this.formModeracion.markAllAsTouched();
       return;
     }
-    const r = this.moderacion.banear(obj.tipo, obj.id, this.formModeracion.controls.motivo.value);
+    const motivo = this.formModeracion.controls.motivo.value;
+    const r = await this.moderacion.banear(obj.tipo, obj.id, motivo);
     this.moderando.set(null);
     if (!r.ok) return this.avisos.error(r.error);
     this.avisos.exito(`${obj.tipo === 'TEMA' ? 'Tema' : 'Comentario'} baneado (${r.valor.reportesResueltos} reportes resueltos)`);
+    if (obj.tipo === 'TEMA') {
+      this.temaBase.set(null);
+      this.removido.set(`El tema fue removido por moderación: ${motivo.trim()}`);
+    } else {
+      this.comentarios.update((l) => l.filter((c) => c.id !== obj.id));
+      this.temaBase.update((t) => (t ? { ...t, comentarios: Math.max(0, t.comentarios - 1) } : t));
+    }
   }
 }

@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { SesionFacade } from '../../facades/sesion.facade';
@@ -25,8 +25,8 @@ import { PATRON_ALIAS, PATRON_EMAIL, PATRON_NOMBRE, camposIguales, passwordSegur
           </div>
           <div class="col-12 col-lg-8 p-4 p-lg-5 bg-white">
             <h1 class="h3 mb-4">Crear cuenta</h1>
-            @if (error) {
-              <div class="alert alert-danger d-flex gap-2" role="alert"><i class="bi bi-exclamation-triangle-fill"></i>{{ error }}</div>
+            @if (error(); as errorActual) {
+              <div class="alert alert-danger d-flex gap-2" role="alert"><i class="bi bi-exclamation-triangle-fill"></i>{{ errorActual }}</div>
             }
             <form [formGroup]="form" (ngSubmit)="registrar()" novalidate>
               <div class="row g-3">
@@ -80,7 +80,7 @@ import { PATRON_ALIAS, PATRON_EMAIL, PATRON_NOMBRE, camposIguales, passwordSegur
                   <app-error-campo [control]="form.controls.aceptaNormas" [mensajes]="{ required: 'Debe aceptar las normas del foro' }" />
                 </div>
               </div>
-              <button type="submit" class="btn btn-coral w-100 py-2 mt-4"><i class="bi bi-person-plus me-2"></i>Crear mi cuenta</button>
+              <button type="submit" class="btn btn-coral w-100 py-2 mt-4" [disabled]="enviando()"><i class="bi bi-person-plus me-2"></i>{{ enviando() ? "Creando cuenta…" : "Crear mi cuenta" }}</button>
             </form>
             <p class="text-center mt-4 mb-0">¿Ya tienes cuenta? <a routerLink="/login" class="fw-semibold">Inicia sesión</a></p>
           </div>
@@ -93,7 +93,8 @@ export class Registro {
   private readonly sesion = inject(SesionFacade);
   private readonly router = inject(Router);
   private readonly avisos = inject(NotificacionService);
-  protected error: string | null = null;
+  protected readonly error = signal<string | null>(null);
+  protected readonly enviando = signal(false);
 
   protected readonly form = inject(FormBuilder).nonNullable.group(
     {
@@ -112,18 +113,21 @@ export class Registro {
     return c.invalid && c.touched;
   }
 
-  registrar(): void {
-    this.error = null;
+  /** POST /auth/registro en ms-usuarios: crea la cuenta con rol USUARIO e inicia sesión. */
+  async registrar(): Promise<void> {
+    this.error.set(null);
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
-    const r = this.sesion.registrar(this.form.getRawValue());
+    this.enviando.set(true);
+    const r = await this.sesion.registrar(this.form.getRawValue());
+    this.enviando.set(false);
     if (!r.ok) {
-      this.error = r.error;
+      this.error.set(r.error);
       return;
     }
     this.avisos.exito(`¡Bienvenido/a a Ágora, ${r.valor.alias}!`);
-    this.router.navigate(['/']);
+    void this.router.navigate(['/']);
   }
 }

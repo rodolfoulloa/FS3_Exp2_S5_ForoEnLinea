@@ -164,4 +164,19 @@ class TemaServiceTest {
         assertThatThrownBy(() -> servicio.buscar(null, null, null, EstadoContenido.BANEADO, null))
                 .isInstanceOf(AccesoDenegadoException.class);
     }
+
+    @Test
+    void buscarBaneados_propiosDelAutor_noExigeAdmin() {
+        servicio.buscar(null, null, 4L, EstadoContenido.BANEADO, 4L);
+
+        verify(usuarioClient, never()).exigirAdmin(any());
+        verify(temaRepository).buscar(null, null, 4L, EstadoContenido.BANEADO);
+    }
+
+    @Test
+    void buscarBaneados_deOtroAutor_exigeAdmin() {
+        servicio.buscar(null, null, 4L, EstadoContenido.BANEADO, 3L);
+
+        verify(usuarioClient).exigirAdmin(3L);
+    }
 }

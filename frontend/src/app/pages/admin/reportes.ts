@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ModeracionFacade } from '../../facades/moderacion.facade';
@@ -83,7 +83,7 @@ type Decision = 'banear' | 'descartar';
     }
   `,
 })
-export class Reportes {
+export class Reportes implements OnInit {
   protected readonly moderacion = inject(ModeracionFacade);
   private readonly avisos = inject(NotificacionService);
 
@@ -111,7 +111,19 @@ export class Reportes {
     this.seleccion.set({ reporte, decision });
   }
 
-  confirmar(): void {
+  /** Carga los datos de la vista desde los microservicios al abrirla. */
+  ngOnInit(): void {
+    // GET /reportes (ms-moderacion) y el contenido baneado (ms-foro) para mostrar su estado
+    void this.cargar();
+  }
+
+  private async cargar(): Promise<void> {
+    const r = await this.moderacion.cargarReportes();
+    if (!r.ok) this.avisos.error(r.error);
+  }
+
+  /** Banear (POST /moderacion/.../banear) o descartar (PATCH /reportes/{id}/descartar). */
+  async confirmar(): Promise<void> {
     const s = this.seleccion();
     if (!s) return;
     if (this.form.invalid) {
@@ -119,13 +131,17 @@ export class Reportes {
       return;
     }
     const motivo = this.form.controls.motivo.value;
-    if (s.decision === 'banear') {
-      const r = this.moderacion.banear(s.reporte.tipoContenido, s.reporte.contenidoId, motivo);
-      r.ok ? this.avisos.exito(`Contenido baneado. ${r.valor.reportesResueltos} reporte(s) resuelto(s)`) : this.avisos.error(r.error);
-    } else {
-      const r = this.moderacion.descartar(s.reporte.id, motivo);
-      r.ok ? this.avisos.exito('Reporte descartado') : this.avisos.error(r.error);
-    }
     this.seleccion.set(null);
+    if (s.decision === 'banear') {
+      const r = await this.moderacion.banear(s.reporte.tipoContenido, s.reporte.contenidoId, motivo);
+      if (!r.ok) return this.avisos.error(r.error);
+      this.avisos.exito(`Contenido baneado. ${r.valor.reportesResueltos} reporte(s) resuelto(s)`);
+      // Recarga para ver los reportes resueltos con quién y cuándo
+      await this.cargar();
+    } else {
+      const r = await this.moderacion.descartar(s.reporte.id, motivo);
+      if (r.ok) this.avisos.exito('Reporte descartado');
+      else this.avisos.error(r.error);
+    }
   }
 }
