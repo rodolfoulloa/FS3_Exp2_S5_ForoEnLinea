@@ -92,12 +92,12 @@ export class BarraNavegacion {
   protected texto = '';
 
   buscar(): void {
-    this.router.navigate(['/buscar'], { queryParams: { q: this.texto.trim() || null } });
+    void this.router.navigate(['/buscar'], { queryParams: { q: this.texto.trim() || null } });
   }
 
   salir(): void {
     this.sesion.logout();
     this.avisos.info('Sesión cerrada. ¡Vuelve pronto!');
-    this.router.navigate(['/']);
+    void this.router.navigate(['/']);
   }
 }

@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, OnInit } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ForoFacade } from '../../facades/foro.facade';
@@ -125,7 +125,7 @@ import {
     }
   `,
 })
-export class Perfil {
+export class Perfil implements OnInit {
   protected readonly sesion = inject(SesionFacade);
   private readonly foro = inject(ForoFacade);
   private readonly router = inject(Router);
@@ -154,7 +154,8 @@ export class Perfil {
     { validators: [camposIguales('nueva', 'confirmacion'), camposDistintos('actual', 'nueva')] },
   );
 
-  constructor() {
+  /** Carga los datos de la vista desde los microservicios al abrirla. */
+  ngOnInit(): void {
     // Cantidad de temas propios para el resumen del perfil (GET /temas?autorId=)
     void this.foro.cargarMisTemas();
   }

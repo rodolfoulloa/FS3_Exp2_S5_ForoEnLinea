@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ForoFacade } from '../../facades/foro.facade';
 import { ModeracionFacade } from '../../facades/moderacion.facade';
@@ -63,7 +63,7 @@ import { TiempoRelativoPipe } from '../../shared/tiempo-relativo.pipe';
     </div>
   `,
 })
-export class Panel {
+export class Panel implements OnInit {
   protected readonly moderacion = inject(ModeracionFacade);
   protected readonly foro = inject(ForoFacade);
   private readonly avisos = inject(NotificacionService);
@@ -83,7 +83,8 @@ export class Panel {
     ];
   });
 
-  constructor() {
+  /** Carga los datos de la vista desde los microservicios al abrirla. */
+  ngOnInit(): void {
     void this.actualizar(false);
   }
 
@@ -99,6 +100,7 @@ export class Panel {
     ]);
     const error = [panel, reportes].find((r) => !r.ok);
     if (error && !error.ok) this.avisos.error(error.error);
+    else if (this.foro.errorCarga()) this.avisos.error(this.foro.errorCarga()!);
     else if (avisar) this.avisos.info('Cifras actualizadas');
   }
 }

@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ForoFacade, OrdenTemas, ordenarTemas } from '../../facades/foro.facade';
@@ -71,7 +71,7 @@ import { ListaTemas } from '../../shared/lista-temas';
     </div>
   `,
 })
-export class CategoriaPagina {
+export class CategoriaPagina implements OnInit {
   protected readonly foro = inject(ForoFacade);
   protected readonly sesion = inject(SesionFacade);
 
@@ -92,7 +92,8 @@ export class CategoriaPagina {
     return ordenarTemas(deLaCategoria, this.orden());
   });
 
-  constructor() {
+  /** Carga los datos de la vista desde los microservicios al abrirla. */
+  ngOnInit(): void {
     void this.foro.cargar();
   }
 }

@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, OnInit, signal, untracked } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ForoFacade } from '../../facades/foro.facade';
@@ -56,7 +56,7 @@ import { sinSoloEspacios } from '../../validators/validadores';
     </div>
   `,
 })
-export class TemaForm {
+export class TemaForm implements OnInit {
   protected readonly foro = inject(ForoFacade);
   private readonly sesion = inject(SesionFacade);
   private readonly router = inject(Router);
@@ -76,9 +76,12 @@ export class TemaForm {
 
   protected readonly enviando = signal(false);
 
-  constructor() {
-    // Las categorías del select vienen de GET /categorias
+  /** Las categorías (GET /categorias) se cargan al abrir la vista si aún no están. */
+  ngOnInit(): void {
     if (this.foro.categorias().length === 0) void this.foro.cargar();
+  }
+
+  constructor() {
     effect(() => {
       const id = this.id();
       const categoria = this.categoria();

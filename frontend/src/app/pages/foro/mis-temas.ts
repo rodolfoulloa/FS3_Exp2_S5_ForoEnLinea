@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ForoFacade } from '../../facades/foro.facade';
 import { EstadoBadge } from '../../shared/componentes';
@@ -48,10 +48,11 @@ import { TiempoRelativoPipe } from '../../shared/tiempo-relativo.pipe';
     </div>
   `,
 })
-export class MisTemas {
+export class MisTemas implements OnInit {
   protected readonly foro = inject(ForoFacade);
 
-  constructor() {
+  /** Carga los datos de la vista desde los microservicios al abrirla. */
+  ngOnInit(): void {
     // Temas propios, activos y baneados (GET /temas?autorId=); las categorías dan el color de cada tarjeta
     void this.foro.cargarMisTemas();
     if (this.foro.categorias().length === 0) void this.foro.cargar();

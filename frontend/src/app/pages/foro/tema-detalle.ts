@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, OnInit, signal, untracked } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ForoFacade, TemaVista } from '../../facades/foro.facade';
@@ -242,7 +242,7 @@ interface Objetivo {
     }
   `,
 })
-export class TemaDetalle {
+export class TemaDetalle implements OnInit {
   protected readonly sesion = inject(SesionFacade);
   private readonly foro = inject(ForoFacade);
   private readonly moderacion = inject(ModeracionFacade);
@@ -287,9 +287,12 @@ export class TemaDetalle {
     motivo: ['', [Validators.required, Validators.minLength(10), Validators.maxLength(300), sinSoloEspacios()]],
   });
 
-  constructor() {
-    // Las categorías dan el nombre y el color del tema
+  /** Las categorías (GET /categorias) se cargan al abrir la vista si aún no están. */
+  ngOnInit(): void {
     if (this.foro.categorias().length === 0) void this.foro.cargar();
+  }
+
+  constructor() {
     // Cada vez que cambia el :id se consulta el tema (GET /temas/{id} suma una visita) y sus comentarios
     effect(() => {
       const id = Number(this.id());
@@ -327,8 +330,11 @@ export class TemaDetalle {
       this.formComentario.markAllAsTouched();
       return;
     }
-    const r = await this.foro.comentar(Number(this.id()), this.formComentario.controls.contenido.value);
+    const temaId = Number(this.id());
+    const r = await this.foro.comentar(temaId, this.formComentario.controls.contenido.value);
     if (!r.ok) return this.avisos.error(r.error);
+    // Si mientras se publicaba el usuario abrió otro tema, no se mezcla en su lista
+    if (Number(this.id()) !== temaId) return this.avisos.exito('Comentario publicado');
     this.comentarios.update((l) => [...l, r.valor]);
     this.temaBase.update((t) => (t ? { ...t, comentarios: t.comentarios + 1 } : t));
     this.formComentario.reset();
