@@ -1,4 +1,4 @@
-import { Component, inject, input } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { SesionFacade } from '../../facades/sesion.facade';
@@ -20,8 +20,8 @@ import { ErrorCampo } from '../../shared/componentes';
           </div>
           <div class="col-12 col-md-7 p-4 p-lg-5 bg-white">
             <h1 class="h3 mb-4">Iniciar sesión</h1>
-            @if (error) {
-              <div class="alert alert-danger d-flex gap-2" role="alert"><i class="bi bi-exclamation-triangle-fill"></i>{{ error }}</div>
+            @if (error(); as mensaje) {
+              <div class="alert alert-danger d-flex gap-2" role="alert"><i class="bi bi-exclamation-triangle-fill"></i>{{ mensaje }}</div>
             }
             <form [formGroup]="form" (ngSubmit)="ingresar()" novalidate>
               <div class="mb-3">
@@ -49,7 +49,7 @@ import { ErrorCampo } from '../../shared/componentes';
               <div class="text-end mb-4">
                 <a routerLink="/recuperar" class="small">¿Olvidaste tu contraseña?</a>
               </div>
-              <button type="submit" class="btn btn-primary w-100 py-2"><i class="bi bi-box-arrow-in-right me-2"></i>Ingresar</button>
+              <button type="submit" class="btn btn-primary w-100 py-2" [disabled]="enviando()"><i class="bi bi-box-arrow-in-right me-2"></i>{{ enviando() ? 'Ingresando…' : 'Ingresar' }}</button>
             </form>
             <p class="text-center mt-4 mb-0">¿No tienes cuenta? <a routerLink="/registro" class="fw-semibold">Regístrate</a></p>
             <details class="mt-4 small text-body-secondary">
@@ -72,7 +72,8 @@ export class Login {
   readonly volver = input<string>();
 
   protected verPassword = false;
-  protected error: string | null = null;
+  protected readonly error = signal<string | null>(null);
+  protected readonly enviando = signal(false);
   protected readonly form = inject(FormBuilder).nonNullable.group({
     usuario: ['', [Validators.required, Validators.maxLength(120)]],
     password: ['', [Validators.required, Validators.maxLength(20)]],
@@ -83,19 +84,22 @@ export class Login {
     return c.invalid && c.touched;
   }
 
-  ingresar(): void {
-    this.error = null;
+  /** POST /auth/login en ms-usuarios. */
+  async ingresar(): Promise<void> {
+    this.error.set(null);
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
     const { usuario, password } = this.form.getRawValue();
-    const r = this.sesion.login(usuario, password);
+    this.enviando.set(true);
+    const r = await this.sesion.login(usuario, password);
+    this.enviando.set(false);
     if (!r.ok) {
-      this.error = r.error;
+      this.error.set(r.error);
       return;
     }
     this.avisos.exito(`¡Hola, ${r.valor.nombre}!`);
-    this.router.navigateByUrl(this.volver() || (r.valor.rol === 'ADMIN' ? '/admin' : '/'));
+    void this.router.navigateByUrl(this.volver() || (r.valor.rol === 'ADMIN' ? '/admin' : '/'));
   }
 }

@@ -87,23 +87,41 @@ export class Usuarios {
     );
   });
 
+  constructor() {
+    void this.cargar();
+  }
+
+  /** GET /usuarios en ms-usuarios (solo ADMIN). */
+  private async cargar(): Promise<void> {
+    const r = await this.moderacion.cargarUsuarios();
+    if (!r.ok) this.avisos.error(r.error);
+  }
+
   protected esYo(u: Usuario): boolean {
     return this.sesion.usuario()?.id === u.id;
   }
 
-  cambiarRol(u: Usuario, rol: Rol): void {
-    const r = this.moderacion.cambiarRol(u.id, rol);
-    r.ok ? this.avisos.exito(`${u.alias} ahora es ${rol}`) : this.avisos.error(r.error);
+  /** PATCH /usuarios/{id}/rol. Si ms-usuarios lo rechaza, se recarga la lista para deshacer el cambio en pantalla. */
+  async cambiarRol(u: Usuario, rol: Rol): Promise<void> {
+    const r = await this.moderacion.cambiarRol(u.id, rol);
+    if (r.ok) return this.avisos.exito(`${u.alias} ahora es ${rol}`);
+    this.avisos.error(r.error);
+    await this.cargar();
   }
 
-  cambiarEstado(u: Usuario, activo: boolean): void {
-    const r = this.moderacion.cambiarEstado(u.id, activo);
-    r.ok ? this.avisos.exito(`Cuenta de ${u.alias} ${activo ? 'activada' : 'desactivada'}`) : this.avisos.error(r.error);
+  /** PATCH /usuarios/{id}/estado. */
+  async cambiarEstado(u: Usuario, activo: boolean): Promise<void> {
+    const r = await this.moderacion.cambiarEstado(u.id, activo);
+    if (r.ok) return this.avisos.exito(`Cuenta de ${u.alias} ${activo ? 'activada' : 'desactivada'}`);
+    this.avisos.error(r.error);
+    await this.cargar();
   }
 
-  eliminar(u: Usuario): void {
+  /** DELETE /usuarios/{id}, con confirmación. */
+  async eliminar(u: Usuario): Promise<void> {
     if (!confirm(`¿Eliminar la cuenta de ${u.alias}?`)) return;
-    const r = this.moderacion.eliminarUsuario(u.id);
-    r.ok ? this.avisos.exito(`Cuenta de ${u.alias} eliminada`) : this.avisos.error(r.error);
+    const r = await this.moderacion.eliminarUsuario(u.id);
+    if (r.ok) this.avisos.exito(`Cuenta de ${u.alias} eliminada`);
+    else this.avisos.error(r.error);
   }
 }

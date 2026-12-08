@@ -99,15 +99,24 @@ export class ContenidoModerado {
     this.seleccion.set({ tipo, id, texto });
   }
 
-  restaurar(): void {
+  constructor() {
+    // GET /temas?estado=BANEADO y GET /comentarios?estado=BANEADO en ms-foro
+    void this.moderacion.cargarContenidoModerado().then((r) => {
+      if (!r.ok) this.avisos.error(r.error);
+    });
+  }
+
+  /** POST /moderacion/{temas|comentarios}/{id}/restaurar en ms-moderacion. */
+  async restaurar(): Promise<void> {
     const s = this.seleccion();
     if (!s) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
-    const r = this.moderacion.restaurar(s.tipo, s.id, this.form.controls.motivo.value);
-    r.ok ? this.avisos.exito('Contenido restaurado: vuelve a ser visible en el foro') : this.avisos.error(r.error);
     this.seleccion.set(null);
+    const r = await this.moderacion.restaurar(s.tipo, s.id, this.form.controls.motivo.value);
+    if (r.ok) this.avisos.exito('Contenido restaurado: vuelve a ser visible en el foro');
+    else this.avisos.error(r.error);
   }
 }

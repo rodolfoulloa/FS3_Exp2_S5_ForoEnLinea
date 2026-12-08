@@ -27,8 +27,8 @@ import { PATRON_EMAIL, camposIguales, passwordSegura } from '../../validators/va
           </div>
         </div>
 
-        @if (error) {
-          <div class="alert alert-danger d-flex gap-2" role="alert"><i class="bi bi-exclamation-triangle-fill"></i>{{ error }}</div>
+        @if (error(); as mensajeError) {
+          <div class="alert alert-danger d-flex gap-2" role="alert"><i class="bi bi-exclamation-triangle-fill"></i>{{ mensajeError }}</div>
         }
 
         @if (paso() === 1) {
@@ -39,7 +39,7 @@ import { PATRON_EMAIL, camposIguales, passwordSegura } from '../../validators/va
                    [class.is-invalid]="formEmail.controls.email.invalid && formEmail.controls.email.touched" />
             <app-error-campo [control]="formEmail.controls.email"
                              [mensajes]="{ required: 'El email es obligatorio', pattern: 'El email no tiene un formato válido' }" />
-            <button type="submit" class="btn btn-primary w-100 mt-4"><i class="bi bi-envelope me-2"></i>Enviar código</button>
+            <button type="submit" class="btn btn-primary w-100 mt-4" [disabled]="enviando()"><i class="bi bi-envelope me-2"></i>Enviar código</button>
           </form>
         } @else {
           <div class="alert alert-info">
@@ -70,7 +70,7 @@ import { PATRON_EMAIL, camposIguales, passwordSegura } from '../../validators/va
                 <div class="invalid-feedback d-block">Las contraseñas no coinciden</div>
               }
             </div>
-            <button type="submit" class="btn btn-coral w-100"><i class="bi bi-check2-circle me-2"></i>Guardar nueva contraseña</button>
+            <button type="submit" class="btn btn-coral w-100" [disabled]="enviando()"><i class="bi bi-check2-circle me-2"></i>Guardar nueva contraseña</button>
             <button type="button" class="btn btn-link w-100 mt-2" (click)="paso.set(1)">Usar otro email</button>
           </form>
         }
@@ -88,7 +88,8 @@ export class Recuperar {
   protected readonly paso = signal<1 | 2>(1);
   protected readonly mensaje = signal('');
   protected readonly codigoSimulado = signal<string | undefined>(undefined);
-  protected error: string | null = null;
+  protected readonly error = signal<string | null>(null);
+  protected readonly enviando = signal(false);
 
   protected readonly formEmail = this.fb.group({
     email: ['', [Validators.required, Validators.pattern(PATRON_EMAIL)]],
@@ -103,31 +104,41 @@ export class Recuperar {
     { validators: camposIguales('password', 'confirmacion') },
   );
 
-  solicitar(): void {
-    this.error = null;
+  /** Paso 1: POST /auth/recuperar en ms-usuarios. */
+  async solicitar(): Promise<void> {
+    this.error.set(null);
     if (this.formEmail.invalid) {
       this.formEmail.markAllAsTouched();
       return;
     }
-    const r = this.sesion.solicitarRecuperacion(this.formEmail.controls.email.value);
-    this.mensaje.set(r.mensaje);
-    this.codigoSimulado.set(r.codigo);
+    this.enviando.set(true);
+    const r = await this.sesion.solicitarRecuperacion(this.formEmail.controls.email.value);
+    this.enviando.set(false);
+    if (!r.ok) {
+      this.error.set(r.error);
+      return;
+    }
+    this.mensaje.set(r.valor.mensaje);
+    this.codigoSimulado.set(r.valor.codigo);
     this.paso.set(2);
   }
 
-  restablecer(): void {
-    this.error = null;
+  /** Paso 2: POST /auth/restablecer con el código y la nueva contraseña. */
+  async restablecer(): Promise<void> {
+    this.error.set(null);
     if (this.formNueva.invalid) {
       this.formNueva.markAllAsTouched();
       return;
     }
-    const { codigo, password } = this.formNueva.getRawValue();
-    const r = this.sesion.restablecer(this.formEmail.controls.email.value, codigo, password);
+    const { codigo, password, confirmacion } = this.formNueva.getRawValue();
+    this.enviando.set(true);
+    const r = await this.sesion.restablecer(this.formEmail.controls.email.value, codigo, password, confirmacion);
+    this.enviando.set(false);
     if (!r.ok) {
-      this.error = r.error;
+      this.error.set(r.error);
       return;
     }
     this.avisos.exito('Contraseña restablecida. Ya puedes iniciar sesión');
-    this.router.navigate(['/login']);
+    void this.router.navigate(['/login']);
   }
 }

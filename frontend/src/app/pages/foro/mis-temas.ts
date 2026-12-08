@@ -50,4 +50,10 @@ import { TiempoRelativoPipe } from '../../shared/tiempo-relativo.pipe';
 })
 export class MisTemas {
   protected readonly foro = inject(ForoFacade);
+
+  constructor() {
+    // Temas propios, activos y baneados (GET /temas?autorId=); las categorías dan el color de cada tarjeta
+    void this.foro.cargarMisTemas();
+    if (this.foro.categorias().length === 0) void this.foro.cargar();
+  }
 }
