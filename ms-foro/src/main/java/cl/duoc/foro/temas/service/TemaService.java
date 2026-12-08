@@ -66,7 +66,10 @@ public class TemaService extends AbstractCrudService<Tema, Long> {
 
     // ===== Búsqueda y visualización =====
 
-    /** Búsqueda con filtros opcionales. Listar los baneados requiere ser ADMIN. */
+    /**
+     * Búsqueda con filtros opcionales. Listar los baneados requiere ser ADMIN,
+     * salvo que el autor pida los suyos (para ver el motivo en "Mis temas").
+     */
     @Transactional(readOnly = true)
     public List<Tema> buscar(String texto, Long categoriaId, Long autorId, EstadoContenido estado, Long solicitanteId) {
         EstadoContenido filtro = estado == null ? EstadoContenido.ACTIVO : estado;
@@ -74,7 +77,10 @@ public class TemaService extends AbstractCrudService<Tema, Long> {
             if (solicitanteId == null) {
                 throw new AccesoDenegadoException("Para ver temas baneados envíe el header X-Usuario-Id de un ADMIN");
             }
-            usuarioClient.exigirAdmin(solicitanteId);
+            boolean propios = solicitanteId.equals(autorId);
+            if (!propios) {
+                usuarioClient.exigirAdmin(solicitanteId);
+            }
         }
         String q = texto == null || texto.isBlank() ? null : texto.trim();
         return temaRepository.buscar(q, categoriaId, autorId, filtro);
