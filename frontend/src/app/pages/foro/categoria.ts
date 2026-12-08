@@ -1,7 +1,7 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { ForoFacade, OrdenTemas } from '../../facades/foro.facade';
+import { ForoFacade, OrdenTemas, ordenarTemas } from '../../facades/foro.facade';
 import { SesionFacade } from '../../facades/sesion.facade';
 import { ListaTemas } from '../../shared/lista-temas';
 
@@ -81,5 +81,18 @@ export class CategoriaPagina {
   protected readonly texto = signal('');
   protected readonly orden = signal<OrdenTemas>('recientes');
   protected readonly categoria = computed(() => this.foro.categoria(Number(this.id())));
-  protected readonly temas = computed(() => this.foro.buscar(this.texto(), Number(this.id()), this.orden()));
+
+  /** Temas de la categoría (del arreglo cargado de GET /temas), filtrados por la palabra clave y ordenados. */
+  protected readonly temas = computed(() => {
+    const q = this.texto().trim().toLowerCase();
+    const id = Number(this.id());
+    const deLaCategoria = this.foro
+      .temasActivos()
+      .filter((t) => t.categoriaId === id && (!q || t.titulo.toLowerCase().includes(q) || t.contenido.toLowerCase().includes(q)));
+    return ordenarTemas(deLaCategoria, this.orden());
+  });
+
+  constructor() {
+    void this.foro.cargar();
+  }
 }

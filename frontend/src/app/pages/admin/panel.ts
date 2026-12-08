@@ -55,8 +55,8 @@ import { TiempoRelativoPipe } from '../../shared/tiempo-relativo.pipe';
             </div>
           }
           <hr />
-          <button class="btn btn-sm btn-outline-secondary" type="button" (click)="restablecer()">
-            <i class="bi bi-arrow-counterclockwise me-1"></i>Restablecer datos de demostración
+          <button class="btn btn-sm btn-outline-secondary" type="button" (click)="actualizar()" [disabled]="moderacion.cargando()">
+            <i class="bi bi-arrow-clockwise me-1"></i>Actualizar cifras
           </button>
         </div>
       </div>
@@ -83,9 +83,22 @@ export class Panel {
     ];
   });
 
-  restablecer(): void {
-    if (!confirm('¿Volver a los datos iniciales de la demostración? Se perderán los cambios.')) return;
-    this.moderacion.restablecerDemo();
-    this.avisos.info('Datos de demostración restablecidos');
+  constructor() {
+    void this.actualizar(false);
+  }
+
+  /**
+   * Cifras de ms-moderacion (GET /moderacion/resumen), usuarios de ms-usuarios,
+   * reportes pendientes y temas por categoría de ms-foro.
+   */
+  async actualizar(avisar = true): Promise<void> {
+    const [panel, reportes] = await Promise.all([
+      this.moderacion.cargarPanel(),
+      this.moderacion.cargarReportes(),
+      this.foro.cargar(),
+    ]);
+    const error = [panel, reportes].find((r) => !r.ok);
+    if (error && !error.ok) this.avisos.error(error.error);
+    else if (avisar) this.avisos.info('Cifras actualizadas');
   }
 }

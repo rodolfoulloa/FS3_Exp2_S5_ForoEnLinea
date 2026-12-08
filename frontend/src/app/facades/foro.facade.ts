@@ -1,11 +1,9 @@
-import { Injectable, computed, inject } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { forkJoin, map } from 'rxjs';
+import { aResultado } from '../api/api-error';
+import { ForoApi } from '../api/foro.api';
+import { ModeracionApi } from '../api/moderacion.api';
 import { Categoria, Comentario, MotivoReporte, Reporte, Resultado, Tema, TipoContenido } from '../models/modelos';
-import {
-  CategoriaRepositorio,
-  ComentarioRepositorio,
-  ReporteRepositorio,
-  TemaRepositorio,
-} from '../repositories/repositorios';
 import { SesionFacade } from './sesion.facade';
 
 export interface DatosTema {
@@ -16,41 +14,51 @@ export interface DatosTema {
 
 export type OrdenTemas = 'recientes' | 'populares' | 'comentados';
 
-/** Tema con los datos que necesitan las vistas (categoría y cantidad de comentarios). */
-export interface TemaVista extends Tema {
+/** Tema con los datos que necesitan las vistas: su categoría completa y la cantidad de comentarios. */
+export type TemaVista = Omit<Tema, 'categoria' | 'comentarios'> & {
   categoria?: Categoria;
   comentarios: number;
+};
+
+const CRITERIOS: Record<OrdenTemas, (a: TemaVista, b: TemaVista) => number> = {
+  recientes: (a, b) => b.fechaCreacion.localeCompare(a.fechaCreacion),
+  populares: (a, b) => b.vistas - a.vistas,
+  comentados: (a, b) => b.comentarios - a.comentarios,
+};
+
+/** Ordena una lista de temas sin modificar la original. */
+export function ordenarTemas(temas: TemaVista[], orden: OrdenTemas): TemaVista[] {
+  return [...temas].sort(CRITERIOS[orden]);
 }
 
 /**
  * FACADE del foro (Controlador del MVC): búsqueda, visualización, publicación,
- * comentarios y reportes. Replica las reglas de ms-foro y ms-moderacion sobre
- * los arreglos de los repositorios; las vistas solo hablan con este facade.
+ * comentarios y reportes. Consume ms-foro (ForoApi) y ms-moderacion
+ * (ModeracionApi); las vistas solo hablan con este facade.
  *
- * Observer: las listas son signals computados que se recalculan solos.
+ * Los datos se guardan en signals con arreglos (categorías, temas y mis
+ * temas). Observer: las vistas y los computed se actualizan solos cuando un
+ * arreglo cambia.
  */
 @Injectable({ providedIn: 'root' })
 export class ForoFacade {
+  private readonly api = inject(ForoApi);
+  private readonly moderacionApi = inject(ModeracionApi);
   private readonly sesion = inject(SesionFacade);
-  private readonly categoriasRepo = inject(CategoriaRepositorio);
-  private readonly temasRepo = inject(TemaRepositorio);
-  private readonly comentariosRepo = inject(ComentarioRepositorio);
-  private readonly reportesRepo = inject(ReporteRepositorio);
 
-  readonly categorias = this.categoriasRepo.todos;
+  private readonly listaCategorias = signal<Categoria[]>([]);
+  private readonly listaTemas = signal<Tema[]>([]);
+  private readonly listaMisTemas = signal<Tema[]>([]);
 
-  /** Temas visibles (ACTIVO) con su categoría y cantidad de comentarios. */
-  readonly temasActivos = computed<TemaVista[]>(() => {
-    const comentarios = this.comentariosRepo.todos();
-    return this.temasRepo
-      .todos()
-      .filter((t) => t.estado === 'ACTIVO')
-      .map((t) => ({
-        ...t,
-        categoria: this.categoriasRepo.buscarPorId(t.categoriaId),
-        comentarios: comentarios.filter((c) => c.temaId === t.id && c.estado === 'ACTIVO').length,
-      }));
-  });
+  /** true mientras se cargan las categorías y los temas. */
+  readonly cargando = signal(false);
+  /** Mensaje si la última carga falló (por ejemplo, ms-foro detenido). */
+  readonly errorCarga = signal<string | null>(null);
+
+  readonly categorias = this.listaCategorias.asReadonly();
+
+  /** Temas activos con su categoría (GET /temas). */
+  readonly temasActivos = computed<TemaVista[]>(() => this.listaTemas().map((t) => this.aVista(t)));
 
   /** Categorías con la cantidad de temas activos. */
   readonly categoriasConConteo = computed(() =>
@@ -59,165 +67,165 @@ export class ForoFacade {
 
   readonly estadisticas = computed(() => ({
     temas: this.temasActivos().length,
-    comentarios: this.comentariosRepo.todos().filter((c) => c.estado === 'ACTIVO').length,
+    comentarios: this.temasActivos().reduce((suma, t) => suma + t.comentarios, 0),
     categorias: this.categorias().length,
   }));
 
-  categoria(id: number): Categoria | undefined {
-    return this.categoriasRepo.buscarPorId(id);
-  }
-
-  /** Búsqueda con filtros opcionales y orden. */
-  buscar(texto = '', categoriaId?: number | null, orden: OrdenTemas = 'recientes', autorId?: number): TemaVista[] {
-    const q = texto.trim().toLowerCase();
-    const resultado = this.temasActivos().filter(
-      (t) =>
-        (!categoriaId || t.categoriaId === categoriaId) &&
-        (!autorId || t.autorId === autorId) &&
-        (!q || t.titulo.toLowerCase().includes(q) || t.contenido.toLowerCase().includes(q)),
-    );
-    const criterio: Record<OrdenTemas, (a: TemaVista, b: TemaVista) => number> = {
-      recientes: (a, b) => b.fechaCreacion.localeCompare(a.fechaCreacion),
-      populares: (a, b) => b.vistas - a.vistas,
-      comentados: (a, b) => b.comentarios - a.comentarios,
-    };
-    return [...resultado].sort(criterio[orden]);
-  }
-
   /** Temas del usuario conectado, incluidos los baneados (para que vea el motivo). */
-  readonly misTemas = computed(() => {
-    const u = this.sesion.usuario();
-    return u ? this.temasRepo.todos().filter((t) => t.autorId === u.id).sort((a, b) => b.fechaCreacion.localeCompare(a.fechaCreacion)) : [];
-  });
+  readonly misTemas = computed<TemaVista[]>(() =>
+    ordenarTemas(this.listaMisTemas().map((t) => this.aVista(t)), 'recientes'),
+  );
 
-  /** Un tema por ID (cualquier estado; la vista decide qué mostrar). */
-  tema(id: number): TemaVista | undefined {
-    const t = this.temasRepo.buscarPorId(id);
-    if (!t) return undefined;
-    return {
-      ...t,
-      categoria: this.categoriasRepo.buscarPorId(t.categoriaId),
-      comentarios: this.comentariosRepo.todos().filter((c) => c.temaId === id && c.estado === 'ACTIVO').length,
-    };
+  /** Carga las categorías y los temas activos (GET /categorias y GET /temas). */
+  async cargar(): Promise<void> {
+    this.cargando.set(true);
+    const r = await aResultado(forkJoin([this.api.categorias(), this.api.temas()]));
+    this.cargando.set(false);
+    if (r.ok) {
+      const [categorias, temas] = r.valor;
+      this.listaCategorias.set(categorias);
+      this.listaTemas.set(temas);
+      this.errorCarga.set(null);
+    } else {
+      this.errorCarga.set(r.error);
+    }
   }
 
-  /** Comentarios visibles de un tema, del más antiguo al más nuevo. */
-  comentariosDe(temaId: number): Comentario[] {
-    return this.comentariosRepo
-      .todos()
-      .filter((c) => c.temaId === temaId && c.estado === 'ACTIVO')
-      .sort((a, b) => a.fecha.localeCompare(b.fecha));
-  }
-
-  sumarVista(id: number): void {
-    const t = this.temasRepo.buscarPorId(id);
-    if (t && t.estado === 'ACTIVO') this.temasRepo.actualizar(id, { vistas: t.vistas + 1 });
-  }
-
-  publicar(datos: DatosTema): Resultado<Tema> {
-    const u = this.sesion.usuario();
-    if (!u) return { ok: false, error: 'Debe iniciar sesión para publicar' };
-    if (!this.categoria(datos.categoriaId)) return { ok: false, error: 'La categoría no existe' };
-    const tema = this.temasRepo.agregar({
-      titulo: datos.titulo.trim(),
-      contenido: datos.contenido.trim(),
-      categoriaId: datos.categoriaId,
-      autorId: u.id,
-      autorAlias: u.alias,
-      estado: 'ACTIVO',
-      vistas: 0,
-      fechaCreacion: new Date().toISOString(),
-    });
-    return { ok: true, valor: tema };
-  }
-
-  /** Solo el autor edita, y no si el tema fue baneado. */
-  editarTema(id: number, datos: DatosTema): Resultado<Tema> {
-    const t = this.temasRepo.buscarPorId(id);
-    if (!t) return { ok: false, error: 'El tema no existe' };
-    if (t.autorId !== this.sesion.usuario()?.id) return { ok: false, error: 'Solo el autor puede editar el tema' };
-    if (t.estado === 'BANEADO') return { ok: false, error: 'No se puede editar un tema baneado' };
-    const actualizado = this.temasRepo.actualizar(id, {
-      titulo: datos.titulo.trim(),
-      contenido: datos.contenido.trim(),
-      categoriaId: datos.categoriaId,
-      fechaActualizacion: new Date().toISOString(),
-    })!;
-    return { ok: true, valor: actualizado };
-  }
-
-  /** El autor o un ADMIN eliminan el tema y sus comentarios. */
-  eliminarTema(id: number): Resultado {
-    const t = this.temasRepo.buscarPorId(id);
-    const u = this.sesion.usuario();
-    if (!t) return { ok: false, error: 'El tema no existe' };
-    if (!u || (t.autorId !== u.id && u.rol !== 'ADMIN')) return { ok: false, error: 'Solo el autor o un administrador pueden eliminarlo' };
-    this.comentariosRepo.eliminarDonde((c) => c.temaId === id);
-    this.temasRepo.eliminar(id);
-    return { ok: true, valor: undefined };
-  }
-
-  comentar(temaId: number, contenido: string): Resultado<Comentario> {
-    const u = this.sesion.usuario();
-    const t = this.temasRepo.buscarPorId(temaId);
-    if (!u) return { ok: false, error: 'Debe iniciar sesión para comentar' };
-    if (!t) return { ok: false, error: 'El tema no existe' };
-    if (t.estado === 'BANEADO') return { ok: false, error: 'No se puede comentar un tema baneado' };
-    const c = this.comentariosRepo.agregar({
-      temaId,
-      autorId: u.id,
-      autorAlias: u.alias,
-      contenido: contenido.trim(),
-      estado: 'ACTIVO',
-      fecha: new Date().toISOString(),
-    });
-    return { ok: true, valor: c };
-  }
-
-  editarComentario(id: number, contenido: string): Resultado<Comentario> {
-    const c = this.comentariosRepo.buscarPorId(id);
-    if (!c) return { ok: false, error: 'El comentario no existe' };
-    if (c.autorId !== this.sesion.usuario()?.id) return { ok: false, error: 'Solo el autor puede editar el comentario' };
-    return { ok: true, valor: this.comentariosRepo.actualizar(id, { contenido: contenido.trim() })! };
-  }
-
-  eliminarComentario(id: number): Resultado {
-    const c = this.comentariosRepo.buscarPorId(id);
-    const u = this.sesion.usuario();
-    if (!c) return { ok: false, error: 'El comentario no existe' };
-    if (!u || (c.autorId !== u.id && u.rol !== 'ADMIN')) return { ok: false, error: 'Solo el autor o un administrador pueden eliminarlo' };
-    this.comentariosRepo.eliminar(id);
-    return { ok: true, valor: undefined };
+  categoria(id: number): Categoria | undefined {
+    return this.categorias().find((c) => c.id === id);
   }
 
   /**
-   * Reportar contenido (como ms-moderacion): no propio, no ya baneado y sin
-   * repetir un reporte pendiente del mismo usuario.
+   * Vuelve a asociar la categoría de un tema. Se usa dentro de computed: si las
+   * categorías llegan después que el tema, la vista se actualiza sola.
    */
-  reportar(tipo: TipoContenido, contenidoId: number, motivo: MotivoReporte, detalle?: string): Resultado<Reporte> {
+  conCategoria(t: TemaVista): TemaVista {
+    return { ...t, categoria: this.categoria(t.categoriaId) };
+  }
+
+  /**
+   * Búsqueda en ms-foro (GET /temas?q=&categoriaId=) con el orden elegido.
+   * El texto se busca en el título y el contenido.
+   */
+  async buscar(texto = '', categoriaId?: number | null, orden: OrdenTemas = 'recientes'): Promise<Resultado<TemaVista[]>> {
+    const r = await aResultado(this.api.temas({ q: texto, categoriaId }));
+    return r.ok ? { ok: true, valor: ordenarTemas(r.valor.map((t) => this.aVista(t)), orden) } : r;
+  }
+
+  /** Carga los temas del usuario conectado: activos y baneados (GET /temas?autorId=). */
+  async cargarMisTemas(): Promise<Resultado> {
     const u = this.sesion.usuario();
-    if (!u) return { ok: false, error: 'Debe iniciar sesión para reportar' };
-    const contenido =
-      tipo === 'TEMA' ? this.temasRepo.buscarPorId(contenidoId) : this.comentariosRepo.buscarPorId(contenidoId);
-    if (!contenido) return { ok: false, error: 'El contenido no existe' };
-    if (contenido.estado === 'BANEADO') return { ok: false, error: 'El contenido ya fue moderado' };
-    if (contenido.autorId === u.id) return { ok: false, error: 'No puede reportar su propio contenido' };
-    const repetido = this.reportesRepo
-      .todos()
-      .some((r) => r.tipoContenido === tipo && r.contenidoId === contenidoId && r.reportanteId === u.id && r.estado === 'PENDIENTE');
-    if (repetido) return { ok: false, error: 'Ya reportó este contenido y está pendiente de revisión' };
-    const texto = 'titulo' in contenido ? contenido.titulo : contenido.contenido;
-    const reporte = this.reportesRepo.agregar({
-      tipoContenido: tipo,
-      contenidoId,
-      resumenContenido: texto.length > 160 ? texto.slice(0, 157) + '...' : texto,
-      motivo,
-      detalle: detalle?.trim() || undefined,
-      reportanteId: u.id,
-      reportanteAlias: u.alias,
-      fecha: new Date().toISOString(),
-      estado: 'PENDIENTE',
-    });
-    return { ok: true, valor: reporte };
+    if (!u) return { ok: false, error: 'Debe iniciar sesión' };
+    const r = await aResultado(
+      forkJoin([this.api.temas({ autorId: u.id }), this.api.temas({ autorId: u.id, estado: 'BANEADO' })]),
+    );
+    if (!r.ok) return r;
+    this.listaMisTemas.set([...r.valor[0], ...r.valor[1]]);
+    return { ok: true, valor: undefined };
+  }
+
+  /** Ver un tema (GET /temas/{id}): suma una visita. Un tema baneado responde con el motivo. */
+  async verTema(id: number): Promise<Resultado<TemaVista>> {
+    const r = await aResultado(this.api.verTema(id));
+    if (!r.ok) return r;
+    this.reemplazarEnListas(r.valor);
+    return { ok: true, valor: this.aVista(r.valor) };
+  }
+
+  /** Un tema sin sumar visitas (GET /temas/{id}/estado), para el formulario de edición. */
+  async obtenerTema(id: number): Promise<Resultado<TemaVista>> {
+    const r = await aResultado(this.api.obtenerTema(id));
+    return r.ok ? { ok: true, valor: this.aVista(r.valor) } : r;
+  }
+
+  /** Comentarios visibles de un tema, del más antiguo al más nuevo (GET /temas/{id}/comentarios). */
+  async comentariosDe(temaId: number): Promise<Resultado<Comentario[]>> {
+    const r = await aResultado(this.api.comentarios(temaId));
+    return r.ok ? { ok: true, valor: [...r.valor].sort((a, b) => a.fecha.localeCompare(b.fecha)) } : r;
+  }
+
+  /** Publica un tema (POST /temas): ms-foro valida al autor en ms-usuarios. */
+  async publicar(datos: DatosTema): Promise<Resultado<Tema>> {
+    if (!this.sesion.usuario()) return { ok: false, error: 'Debe iniciar sesión para publicar' };
+    const r = await aResultado(this.api.publicar(this.limpiar(datos)));
+    if (r.ok) {
+      this.listaTemas.update((l) => [r.valor, ...l]);
+      this.listaMisTemas.update((l) => [r.valor, ...l]);
+    }
+    return r;
+  }
+
+  /** Edita un tema (PUT /temas/{id}): solo el autor y si no está baneado. */
+  async editarTema(id: number, datos: DatosTema): Promise<Resultado<Tema>> {
+    const r = await aResultado(this.api.editarTema(id, this.limpiar(datos)));
+    if (r.ok) this.reemplazarEnListas(r.valor);
+    return r;
+  }
+
+  /** Elimina un tema y sus comentarios (DELETE /temas/{id}): el autor o un ADMIN. */
+  async eliminarTema(id: number): Promise<Resultado> {
+    const r = await aResultado(this.api.eliminarTema(id));
+    if (r.ok) {
+      this.listaTemas.update((l) => l.filter((t) => t.id !== id));
+      this.listaMisTemas.update((l) => l.filter((t) => t.id !== id));
+    }
+    return r;
+  }
+
+  async comentar(temaId: number, contenido: string): Promise<Resultado<Comentario>> {
+    if (!this.sesion.usuario()) return { ok: false, error: 'Debe iniciar sesión para comentar' };
+    const r = await aResultado(this.api.comentar(temaId, contenido.trim()));
+    if (r.ok) this.sumarComentarios(temaId, 1);
+    return r;
+  }
+
+  async editarComentario(id: number, contenido: string): Promise<Resultado<Comentario>> {
+    return aResultado(this.api.editarComentario(id, contenido.trim()));
+  }
+
+  async eliminarComentario(comentario: Comentario): Promise<Resultado> {
+    const r = await aResultado(this.api.eliminarComentario(comentario.id));
+    if (r.ok) this.sumarComentarios(comentario.temaId, -1);
+    return r;
+  }
+
+  /**
+   * Reportar contenido (POST /reportes en ms-moderacion). ms-moderacion valida
+   * que no sea propio, que no esté baneado y que no se repita el reporte.
+   */
+  async reportar(tipo: TipoContenido, contenidoId: number, motivo: MotivoReporte, detalle?: string): Promise<Resultado<Reporte>> {
+    if (!this.sesion.usuario()) return { ok: false, error: 'Debe iniciar sesión para reportar' };
+    return aResultado(
+      this.moderacionApi.reportar({ tipoContenido: tipo, contenidoId, motivo, detalle: detalle?.trim() || undefined }),
+    );
+  }
+
+  /** Saca un tema de la lista de activos (por ejemplo, cuando un ADMIN lo banea). */
+  quitarTema(id: number): void {
+    this.listaTemas.update((l) => l.filter((t) => t.id !== id));
+  }
+
+  // ===== Ayudantes =====
+
+  private aVista(t: Tema): TemaVista {
+    const { categoria: _nombre, comentarios, ...resto } = t;
+    return { ...resto, categoria: this.categoria(t.categoriaId), comentarios: comentarios ?? 0 };
+  }
+
+  private limpiar(datos: DatosTema): DatosTema {
+    return { titulo: datos.titulo.trim(), contenido: datos.contenido.trim(), categoriaId: datos.categoriaId };
+  }
+
+  /** Actualiza un tema en los arreglos donde aparezca. */
+  private reemplazarEnListas(tema: Tema): void {
+    const reemplazar = (l: Tema[]) => l.map((t) => (t.id === tema.id ? tema : t));
+    this.listaTemas.update(reemplazar);
+    this.listaMisTemas.update(reemplazar);
+  }
+
+  private sumarComentarios(temaId: number, delta: number): void {
+    this.listaTemas.update((l) =>
+      l.map((t) => (t.id === temaId ? { ...t, comentarios: Math.max(0, (t.comentarios ?? 0) + delta) } : t)),
+    );
   }
 }

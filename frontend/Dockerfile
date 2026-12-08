@@ -10,4 +10,8 @@ RUN npm run build
 FROM nginx:alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist/frontend/browser /usr/share/nginx/html
+# Al arrancar escribe config.js con USUARIOS_URL, FORO_URL y MODERACION_URL
+COPY docker/40-config-apis.sh /docker-entrypoint.d/40-config-apis.sh
+RUN sed -i 's/$//' /docker-entrypoint.d/40-config-apis.sh && chmod +x /docker-entrypoint.d/40-config-apis.sh
+ENV USUARIOS_URL="" FORO_URL="" MODERACION_URL=""
 EXPOSE 80

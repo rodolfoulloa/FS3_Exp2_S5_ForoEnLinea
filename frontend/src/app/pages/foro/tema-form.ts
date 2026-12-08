@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ForoFacade } from '../../facades/foro.facade';
@@ -50,7 +50,7 @@ import { sinSoloEspacios } from '../../validators/validadores';
         </div>
         <div class="d-flex flex-wrap gap-2 justify-content-end">
           <a class="btn btn-outline-secondary" [routerLink]="esEdicion() ? ['/temas', id()] : ['/']">Cancelar</a>
-          <button type="submit" class="btn btn-coral"><i class="bi bi-send me-1"></i>{{ esEdicion() ? 'Guardar cambios' : 'Publicar' }}</button>
+          <button type="submit" class="btn btn-coral" [disabled]="enviando()"><i class="bi bi-send me-1"></i>{{ esEdicion() ? 'Guardar cambios' : 'Publicar' }}</button>
         </div>
       </form>
     </div>
@@ -74,7 +74,11 @@ export class TemaForm {
     contenido: ['', [Validators.required, Validators.minLength(20), Validators.maxLength(2000), sinSoloEspacios()]],
   });
 
+  protected readonly enviando = signal(false);
+
   constructor() {
+    // Las categorías del select vienen de GET /categorias
+    if (this.foro.categorias().length === 0) void this.foro.cargar();
     effect(() => {
       const id = this.id();
       const categoria = this.categoria();
@@ -83,34 +87,42 @@ export class TemaForm {
           if (categoria) this.form.patchValue({ categoriaId: Number(categoria) });
           return;
         }
-        const tema = this.foro.tema(Number(id));
-        if (!tema || tema.autorId !== this.sesion.usuario()?.id || tema.estado === 'BANEADO') {
-          this.avisos.error('Solo el autor puede editar este tema');
-          this.router.navigate(['/']);
-          return;
-        }
-        this.form.patchValue({ categoriaId: tema.categoriaId, titulo: tema.titulo, contenido: tema.contenido });
+        void this.cargarParaEditar(Number(id));
       });
     });
+  }
+
+  /** Carga el tema (GET /temas/{id}/estado) y verifica que el usuario sea su autor. */
+  private async cargarParaEditar(id: number): Promise<void> {
+    const r = await this.foro.obtenerTema(id);
+    if (!r.ok || r.valor.autorId !== this.sesion.usuario()?.id || r.valor.estado === 'BANEADO') {
+      this.avisos.error('Solo el autor puede editar este tema');
+      void this.router.navigate(['/']);
+      return;
+    }
+    this.form.patchValue({ categoriaId: r.valor.categoriaId, titulo: r.valor.titulo, contenido: r.valor.contenido });
   }
 
   private fbNumero() {
     return [null as number | null, Validators.required];
   }
 
-  guardar(): void {
+  /** POST /temas (publicar) o PUT /temas/{id} (editar) en ms-foro. */
+  async guardar(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
     const v = this.form.getRawValue();
     const datos = { titulo: v.titulo ?? '', contenido: v.contenido ?? '', categoriaId: v.categoriaId! };
-    const r = this.esEdicion() ? this.foro.editarTema(Number(this.id()), datos) : this.foro.publicar(datos);
+    this.enviando.set(true);
+    const r = this.esEdicion() ? await this.foro.editarTema(Number(this.id()), datos) : await this.foro.publicar(datos);
+    this.enviando.set(false);
     if (!r.ok) {
       this.avisos.error(r.error);
       return;
     }
     this.avisos.exito(this.esEdicion() ? 'Tema actualizado' : '¡Tema publicado!');
-    this.router.navigate(['/temas', r.valor.id]);
+    void this.router.navigate(['/temas', r.valor.id]);
   }
 }

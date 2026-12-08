@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { ModeracionFacade } from '../../facades/moderacion.facade';
+import { NotificacionService } from '../../services/notificacion.service';
 
 /** VISTA: historial de acciones de moderación. */
 @Component({
@@ -31,4 +32,12 @@ import { ModeracionFacade } from '../../facades/moderacion.facade';
 })
 export class Historial {
   protected readonly moderacion = inject(ModeracionFacade);
+  private readonly avisos = inject(NotificacionService);
+
+  constructor() {
+    // GET /moderacion/acciones en ms-moderacion
+    void this.moderacion.cargarHistorial().then((r) => {
+      if (!r.ok) this.avisos.error(r.error);
+    });
+  }
 }

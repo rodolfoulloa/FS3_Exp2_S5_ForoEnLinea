@@ -154,12 +154,18 @@ export class Perfil {
     { validators: [camposIguales('nueva', 'confirmacion'), camposDistintos('actual', 'nueva')] },
   );
 
-  guardarPerfil(): void {
+  constructor() {
+    // Cantidad de temas propios para el resumen del perfil (GET /temas?autorId=)
+    void this.foro.cargarMisTemas();
+  }
+
+  /** PUT /usuarios/{id} en ms-usuarios. */
+  async guardarPerfil(): Promise<void> {
     if (this.formPerfil.invalid) {
       this.formPerfil.markAllAsTouched();
       return;
     }
-    const r = this.sesion.actualizarPerfil(this.formPerfil.getRawValue());
+    const r = await this.sesion.actualizarPerfil(this.formPerfil.getRawValue());
     if (!r.ok) {
       this.avisos.error(r.error);
       return;
@@ -168,13 +174,14 @@ export class Perfil {
     this.avisos.exito('Perfil actualizado');
   }
 
-  cambiarPassword(): void {
+  /** PUT /usuarios/{id}/password en ms-usuarios. */
+  async cambiarPassword(): Promise<void> {
     if (this.formPassword.invalid) {
       this.formPassword.markAllAsTouched();
       return;
     }
-    const { actual, nueva } = this.formPassword.getRawValue();
-    const r = this.sesion.cambiarPassword(actual, nueva);
+    const { actual, nueva, confirmacion } = this.formPassword.getRawValue();
+    const r = await this.sesion.cambiarPassword(actual, nueva, confirmacion);
     if (!r.ok) {
       this.avisos.error(r.error);
       return;
@@ -183,14 +190,15 @@ export class Perfil {
     this.avisos.exito('Contraseña actualizada');
   }
 
-  eliminarCuenta(): void {
+  /** DELETE /usuarios/{id} en ms-usuarios, con confirmación. */
+  async eliminarCuenta(): Promise<void> {
     if (!confirm('¿Seguro que quieres eliminar tu cuenta? Esta acción no se puede deshacer.')) return;
-    const r = this.sesion.eliminarCuenta();
+    const r = await this.sesion.eliminarCuenta();
     if (!r.ok) {
       this.avisos.error(r.error);
       return;
     }
     this.avisos.info('Tu cuenta fue eliminada');
-    this.router.navigate(['/']);
+    void this.router.navigate(['/']);
   }
 }

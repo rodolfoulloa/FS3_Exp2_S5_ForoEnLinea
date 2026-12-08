@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ForoFacade, OrdenTemas } from '../../facades/foro.facade';
+import { ForoFacade, OrdenTemas, ordenarTemas } from '../../facades/foro.facade';
 import { SesionFacade } from '../../facades/sesion.facade';
 import { ListaTemas } from '../../shared/lista-temas';
 
@@ -86,5 +86,11 @@ export class Inicio {
     { valor: 'populares', etiqueta: 'Populares', icono: 'bi-fire' },
     { valor: 'comentados', etiqueta: 'Comentados', icono: 'bi-chat-dots' },
   ];
-  protected readonly temas = computed(() => this.foro.buscar('', null, this.orden()).slice(0, 8));
+  /** Los 8 primeros temas activos según el orden elegido (el arreglo viene de GET /temas). */
+  protected readonly temas = computed(() => ordenarTemas(this.foro.temasActivos(), this.orden()).slice(0, 8));
+
+  constructor() {
+    // Categorías y temas actualizados desde ms-foro cada vez que se entra a la portada
+    void this.foro.cargar();
+  }
 }

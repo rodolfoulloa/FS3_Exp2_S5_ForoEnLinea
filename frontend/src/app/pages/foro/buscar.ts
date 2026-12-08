@@ -1,7 +1,8 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { ForoFacade, OrdenTemas } from '../../facades/foro.facade';
+import { ForoFacade, OrdenTemas, TemaVista, ordenarTemas } from '../../facades/foro.facade';
+import { NotificacionService } from '../../services/notificacion.service';
 import { ListaTemas } from '../../shared/lista-temas';
 
 /** VISTA: búsqueda de temas por texto, categoría y orden. */
@@ -40,7 +41,7 @@ import { ListaTemas } from '../../shared/lista-temas';
       </form>
       <p class="text-body-secondary">
         {{ resultados().length }} {{ resultados().length === 1 ? 'resultado' : 'resultados' }}
-        @if (texto().trim()) { para <strong>"{{ texto().trim() }}"</strong> }
+        @if (buscado()) { para <strong>"{{ buscado() }}"</strong> }
       </p>
       <app-lista-temas [temas]="resultados()" mensajeVacio="No encontramos temas con esos filtros. Prueba con otras palabras." />
     </div>
@@ -49,6 +50,7 @@ import { ListaTemas } from '../../shared/lista-temas';
 export class Buscar {
   protected readonly foro = inject(ForoFacade);
   private readonly router = inject(Router);
+  private readonly avisos = inject(NotificacionService);
 
   /** ?q= de la URL (viene del buscador de la barra superior). */
   readonly q = input<string>();
@@ -56,13 +58,39 @@ export class Buscar {
   protected readonly texto = signal('');
   protected readonly categoria = signal<number | null>(null);
   protected readonly orden = signal<OrdenTemas>('recientes');
-  protected readonly resultados = computed(() => this.foro.buscar(this.texto(), this.categoria(), this.orden()));
+  protected readonly encontrados = signal<TemaVista[]>([]);
+  protected readonly resultados = computed(() =>
+    ordenarTemas(this.encontrados().map((t) => this.foro.conCategoria(t)), this.orden()),
+  );
+  /** Última búsqueda enviada: el contador de resultados se refiere a ella. */
+  protected readonly buscado = signal('');
 
   constructor() {
-    effect(() => this.texto.set(this.q() ?? ''));
+    if (this.foro.categorias().length === 0) void this.foro.cargar();
+    // El ?q= de la URL (buscador de la barra superior) dispara la búsqueda en ms-foro
+    effect(() => {
+      const q = this.q() ?? '';
+      untracked(() => {
+        this.texto.set(q);
+        void this.consultar();
+      });
+    });
   }
 
   aplicar(): void {
-    this.router.navigate([], { queryParams: { q: this.texto().trim() || null }, replaceUrl: true });
+    void this.router.navigate([], { queryParams: { q: this.texto().trim() || null }, replaceUrl: true });
+    void this.consultar();
+  }
+
+  /** GET /temas?q=&categoriaId= en ms-foro. */
+  protected async consultar(): Promise<void> {
+    const texto = this.texto().trim();
+    const r = await this.foro.buscar(texto, this.categoria());
+    if (!r.ok) {
+      this.avisos.error(r.error);
+      return;
+    }
+    this.encontrados.set(r.valor);
+    this.buscado.set(texto);
   }
 }
