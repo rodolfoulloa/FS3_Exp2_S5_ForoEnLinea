@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Levanta Ágora en local, sin Docker: los 3 microservicios con Maven y el frontend con ng serve.
 
@@ -25,6 +25,8 @@ $wallet = Join-Path $raiz 'wallet'
 
 if (-not (Test-Path $archivoEnv)) { throw "Falta el archivo .env (copie .env.example y complete DB_PASSWORD)" }
 if (-not (Test-Path (Join-Path $wallet 'tnsnames.ora'))) { throw "Falta el wallet de Oracle en $wallet" }
+# La URL JDBC (fs3db_tp?TNS_ADMIN=...) no acepta barras invertidas: ORA-12261 "Invalid character"
+$walletJdbc = $wallet.Replace('\', '/')
 
 # Variables de la base de datos desde .env (solo las DB_*)
 $variables = @{}
@@ -36,9 +38,15 @@ foreach ($v in 'DB_SERVICE', 'DB_USER', 'DB_PASSWORD') {
 }
 
 function Iniciar-Componente([string]$titulo, [string]$carpeta, [string]$comando) {
-  $asignaciones = ($variables.GetEnumerator() | ForEach-Object { "`$env:$($_.Key)='$($_.Value)'" }) -join '; '
-  $script = "`$Host.UI.RawUI.WindowTitle='$titulo'; $asignaciones; `$env:TNS_ADMIN='$wallet'; Set-Location '$carpeta'; $comando"
-  Start-Process powershell -ArgumentList '-NoExit', '-Command', $script | Out-Null
+  # Comillas simples dentro de un valor se duplican (sintaxis de PowerShell)
+  $comillas = { param($v) "'" + ($v -replace "'", "''") + "'" }
+  $asignaciones = ($variables.GetEnumerator() | ForEach-Object { "`$env:$($_.Key) = $(& $comillas $_.Value)" }) -join '; '
+  $script = "`$Host.UI.RawUI.WindowTitle = $(& $comillas $titulo); $asignaciones; " +
+            "`$env:TNS_ADMIN = $(& $comillas $walletJdbc); Set-Location -LiteralPath $(& $comillas $carpeta); $comando"
+  # -EncodedCommand evita problemas de comillas con caracteres especiales (por ejemplo, en la contraseña).
+  # -ExecutionPolicy Bypass: la ventana nueva no hereda la política de esta y npm.ps1 quedaría bloqueado.
+  $codificado = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
+  Start-Process powershell -ArgumentList '-NoExit', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $codificado | Out-Null
   Write-Host "Iniciando $titulo"
 }
 
@@ -49,7 +57,10 @@ Iniciar-Componente 'ms-foro :8082' (Join-Path $raiz 'ms-foro') '.\mvnw.cmd sprin
 Iniciar-Componente 'ms-moderacion :8083' (Join-Path $raiz 'ms-moderacion') '.\mvnw.cmd spring-boot:run'
 
 if (-not $SinFrontend) {
-  Iniciar-Componente 'frontend :4200' (Join-Path $raiz 'frontend') 'npm start'
+  # npm.cmd (no npm.ps1): funciona con cualquier política de ejecución. La primera vez instala las dependencias.
+  $frontend = Join-Path $raiz 'frontend'
+  $instalar = if (Test-Path (Join-Path $frontend 'node_modules')) { '' } else { 'npm.cmd install; ' }
+  Iniciar-Componente 'frontend :4200' $frontend "${instalar}npm.cmd start"
 }
 
 Write-Host ''

@@ -11,6 +11,7 @@ DSY2205 Desarrollo Full Stack III · **Experiencia 3 · Semana 8** · Actividad 
 
 | Versión | Fecha | Contenido |
 |---|---|---|
+| `v2.0.2` | 2026-12-08 | Corrección de `iniciar-local.ps1` (ruta del wallet) y lanzador `iniciar-local.cmd` |
 | `v2.0.1` | 2026-12-08 | Corrección de la cantidad de archivos de pruebas en la documentación |
 | `v2.0.0` | 2026-12-08 | **Semana 8:** el frontend consume los 3 microservicios, pruebas con Karma (496) y cobertura en SonarQube (99,0 %) |
 | `v1.1.0` | 2026-11-23 | Despliegue en la nube en [agora.ulloa.cc](https://agora.ulloa.cc) y pool de conexiones acotado para Oracle Always Free |
@@ -327,8 +328,10 @@ Este proyecto es una **entrega por versiones** en un **monorepositorio** que re�
 La pauta de la semana 8 pide ejecutar y comprobar todo en local. Requisitos: Java 21, Node.js 22, el `.env` con `DB_PASSWORD` y el wallet de Oracle en `.\wallet`.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\iniciar-local.ps1
+.\scripts\iniciar-local.cmd
 ```
+
+También se puede abrir `scripts\iniciar-local.cmd` con doble clic. Llama a `iniciar-local.ps1` sin depender de la política de ejecución de Windows.
 
 El script abre una ventana por componente: `ms-usuarios` (8081), luego `ms-foro` (8082) y `ms-moderacion` (8083) con Maven, y el frontend con `ng serve` en **http://localhost:4200**, que consume los 3 microservicios locales.
 

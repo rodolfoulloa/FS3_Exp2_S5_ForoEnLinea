@@ -2,6 +2,15 @@
 
 Cambios relevantes del proyecto. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones usan [versionado semántico](https://semver.org/lang/es/).
 
+## [2.0.2] - 2026-12-08
+
+### Corregido
+- `scripts/iniciar-local.ps1` fallaba al arrancar los microservicios con `ORA-12261` ("Invalid character"): la URL JDBC no acepta la ruta del wallet con barras invertidas. Ahora `TNS_ADMIN` se entrega con barras normales.
+- Las ventanas que abre el script usan `-ExecutionPolicy Bypass` y `npm.cmd`, así funcionan aunque Windows bloquee los `.ps1`. El comando de cada ventana va con `-EncodedCommand`, para que los caracteres especiales de la contraseña no lo rompan.
+
+### Agregado
+- `scripts/iniciar-local.cmd`: lanzador que se puede ejecutar con doble clic, sin depender de la política de ejecución.
+
 ## [2.0.1] - 2026-12-08
 
 ### Corregido
@@ -87,6 +96,7 @@ Cambios relevantes del proyecto. El formato sigue [Keep a Changelog](https://kee
   - Guía de despliegue en Play with Docker.
 - Entornos de Postman local y nube, guion del video y README con evidencias.
 
+[2.0.2]: https://github.com/rodolfoulloa/FS3_Exp2_S5_ForoEnLinea/compare/v2.0.1...v2.0.2
 [2.0.1]: https://github.com/rodolfoulloa/FS3_Exp2_S5_ForoEnLinea/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/rodolfoulloa/FS3_Exp2_S5_ForoEnLinea/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/rodolfoulloa/FS3_Exp2_S5_ForoEnLinea/compare/v1.0.1...v1.1.0
