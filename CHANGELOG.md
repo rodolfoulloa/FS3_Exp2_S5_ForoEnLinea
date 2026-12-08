@@ -2,6 +2,11 @@
 
 Cambios relevantes del proyecto. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones usan [versionado semántico](https://semver.org/lang/es/).
 
+## [2.0.1] - 2026-12-08
+
+### Corregido
+- README y CHANGELOG: el frontend tiene 39 archivos de pruebas (no 43); las 496 pruebas no cambian.
+
 ## [2.0.0] - 2026-12-08 · Semana 8: "Presentando el desarrollo Full Stack Final"
 
 ### Cambiado
@@ -10,7 +15,7 @@ Cambios relevantes del proyecto. El formato sigue [Keep a Changelog](https://kee
   - Facades asíncronos que guardan los datos en signals con arreglos; las 13 pantallas cargan sus datos desde los microservicios.
   - URL de cada microservicio configurable al arrancar (`public/config.js`; en Docker, `USUARIOS_URL`, `FORO_URL` y `MODERACION_URL`).
   - Se eliminan los repositorios en memoria y los datos fijos de la semana 5.
-- **Pruebas del frontend con Karma + Jasmine** en lugar de Vitest: 496 pruebas en 43 archivos, umbral mínimo de 80 % y cobertura de 100 % de líneas.
+- **Pruebas del frontend con Karma + Jasmine** en lugar de Vitest: 496 pruebas en 39 archivos, umbral mínimo de 80 % y cobertura de 100 % de líneas.
 - Los 3 microservicios y la plantilla del arquetipo limitan el pool de conexiones a `DB_POOL_MAX` (3 por defecto).
 
 ### Agregado
@@ -82,6 +87,7 @@ Cambios relevantes del proyecto. El formato sigue [Keep a Changelog](https://kee
   - Guía de despliegue en Play with Docker.
 - Entornos de Postman local y nube, guion del video y README con evidencias.
 
+[2.0.1]: https://github.com/rodolfoulloa/FS3_Exp2_S5_ForoEnLinea/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/rodolfoulloa/FS3_Exp2_S5_ForoEnLinea/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/rodolfoulloa/FS3_Exp2_S5_ForoEnLinea/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/rodolfoulloa/FS3_Exp2_S5_ForoEnLinea/compare/v1.0.0...v1.0.1

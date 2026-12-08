@@ -11,6 +11,7 @@ DSY2205 Desarrollo Full Stack III · **Experiencia 3 · Semana 8** · Actividad 
 
 | Versión | Fecha | Contenido |
 |---|---|---|
+| `v2.0.1` | 2026-12-08 | Corrección de la cantidad de archivos de pruebas en la documentación |
 | `v2.0.0` | 2026-12-08 | **Semana 8:** el frontend consume los 3 microservicios, pruebas con Karma (496) y cobertura en SonarQube (99,0 %) |
 | `v1.1.0` | 2026-11-23 | Despliegue en la nube en [agora.ulloa.cc](https://agora.ulloa.cc) y pool de conexiones acotado para Oracle Always Free |
 | `v1.0.1` | 2026-11-21 | Imágenes publicadas en [Docker Hub](https://hub.docker.com/u/rodolfoulloa) y corrección del script de publicación |
@@ -64,7 +65,7 @@ flowchart LR
 | # | Criterio | Pts | Dónde se cumple |
 |---|---|---|---|
 | 1 | Git colaborativo, patrón de diseño en el frontend y arquetipo en el backend | 10 | **Git Flow** con ramas `feature/*` (`feature/backend-pool-local`, `feature/frontend-api`, `feature/pruebas-karma-sonar`), `release/2.0.0` y tags en GitHub ([sección Git](#git-git-flow-y-trunk-based-development)). Frontend con **MVC + Facade**, Proxy, Observer, Strategy e Interceptor ([patrones](#patrones-de-diseño)). Los 3 microservicios generados con `microservicio-arquetipo` ([arquetipo](#arquetipo-maven)) |
-| 2 | Pruebas unitarias para verificar el 80 % de cobertura mediante SonarQube | 35 | **Karma + Jasmine: 496 pruebas** en 43 archivos, sin fallas. **SonarQube** (proyecto `agora-frontend`, en local): **99,0 % de cobertura** (100 % de líneas y 96,2 % de condiciones), 496 pruebas importadas, Quality Gate aprobado, **0 bugs, 0 vulnerabilidades y 0 code smells**. Ver [Pruebas y cobertura](#pruebas-y-cobertura-karma-y-sonarqube) y [evidencias](#semana-8-karma-y-sonarqube) |
+| 2 | Pruebas unitarias para verificar el 80 % de cobertura mediante SonarQube | 35 | **Karma + Jasmine: 496 pruebas** en 39 archivos, sin fallas. **SonarQube** (proyecto `agora-frontend`, en local): **99,0 % de cobertura** (100 % de líneas y 96,2 % de condiciones), 496 pruebas importadas, Quality Gate aprobado, **0 bugs, 0 vulnerabilidades y 0 code smells**. Ver [Pruebas y cobertura](#pruebas-y-cobertura-karma-y-sonarqube) y [evidencias](#semana-8-karma-y-sonarqube) |
 | 3 | Los 3 microservicios con Spring Boot, el arquetipo y comunicados con el frontend mediante las APIs | 30 | `ms-usuarios`, `ms-foro` y `ms-moderacion` sobre Oracle. **El frontend consume los 3**: login, registro, recuperación y perfil (ms-usuarios); categorías, búsqueda, temas y comentarios (ms-foro); reportes, baneos, historial y panel (ms-moderacion). Ver [Comunicación con los microservicios](#comunicación-con-los-microservicios) |
 | 4 | Frontend y backend con las características solicitadas | 10 | 4 pantallas de acceso y 13 internas con validaciones (contraseña con **6 reglas**), 2 roles con guards, responsive con la grilla de 12 columnas, diseño propio, Bootstrap; backend con respuestas JSON y errores uniformes. Todo se ejecuta **en local, sin Docker** ([cómo ejecutar](#cómo-ejecutar)) |
 | 5 | Presentación en video (máximo 10 minutos) | 15 | Video en Kaltura: ejecución local del frontend y los 3 microservicios, pruebas con Karma, cobertura en SonarQube, funcionalidades de ambos roles y comunicación con el backend |
@@ -361,7 +362,7 @@ cd frontend; npm install; npm start
 
 | Componente | Herramienta | Pruebas |
 |---|---|---|
-| **Frontend** | **Karma + Jasmine** (Chrome sin interfaz) con cobertura de Istanbul | **496** en 43 archivos |
+| **Frontend** | **Karma + Jasmine** (Chrome sin interfaz) con cobertura de Istanbul | **496** en 39 archivos |
 | Arquetipo | Prueba de integración del arquetipo (`mvnw install`) | 21 (sobre el proyecto que genera) |
 | ms-usuarios | JUnit 5 + MockMvc + Mockito | 55 |
 | ms-foro | JUnit 5 + MockMvc + Mockito + MockRestServiceServer | 41 |
