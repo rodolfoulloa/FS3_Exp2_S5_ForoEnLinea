@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, OnInit, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ForoFacade, OrdenTemas, TemaVista, ordenarTemas } from '../../facades/foro.facade';
@@ -47,7 +47,7 @@ import { ListaTemas } from '../../shared/lista-temas';
     </div>
   `,
 })
-export class Buscar {
+export class Buscar implements OnInit {
   protected readonly foro = inject(ForoFacade);
   private readonly router = inject(Router);
   private readonly avisos = inject(NotificacionService);
@@ -65,8 +65,12 @@ export class Buscar {
   /** Última búsqueda enviada: el contador de resultados se refiere a ella. */
   protected readonly buscado = signal('');
 
-  constructor() {
+  /** Las categorías (GET /categorias) se cargan al abrir la vista si aún no están. */
+  ngOnInit(): void {
     if (this.foro.categorias().length === 0) void this.foro.cargar();
+  }
+
+  constructor() {
     // El ?q= de la URL (buscador de la barra superior) dispara la búsqueda en ms-foro
     effect(() => {
       const q = this.q() ?? '';

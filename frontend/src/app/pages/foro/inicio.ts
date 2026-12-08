@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ForoFacade, OrdenTemas, ordenarTemas } from '../../facades/foro.facade';
 import { SesionFacade } from '../../facades/sesion.facade';
@@ -77,7 +77,7 @@ import { ListaTemas } from '../../shared/lista-temas';
     </div>
   `,
 })
-export class Inicio {
+export class Inicio implements OnInit {
   protected readonly foro = inject(ForoFacade);
   protected readonly sesion = inject(SesionFacade);
   protected readonly orden = signal<OrdenTemas>('recientes');
@@ -89,7 +89,8 @@ export class Inicio {
   /** Los 8 primeros temas activos según el orden elegido (el arreglo viene de GET /temas). */
   protected readonly temas = computed(() => ordenarTemas(this.foro.temasActivos(), this.orden()).slice(0, 8));
 
-  constructor() {
+  /** Carga los datos de la vista desde los microservicios al abrirla. */
+  ngOnInit(): void {
     // Categorías y temas actualizados desde ms-foro cada vez que se entra a la portada
     void this.foro.cargar();
   }

@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ModeracionFacade } from '../../facades/moderacion.facade';
 import { TipoContenido } from '../../models/modelos';
@@ -85,7 +85,7 @@ import { sinSoloEspacios } from '../../validators/validadores';
     }
   `,
 })
-export class ContenidoModerado {
+export class ContenidoModerado implements OnInit {
   protected readonly moderacion = inject(ModeracionFacade);
   private readonly avisos = inject(NotificacionService);
   protected readonly pestana = signal<TipoContenido>('TEMA');
@@ -99,7 +99,8 @@ export class ContenidoModerado {
     this.seleccion.set({ tipo, id, texto });
   }
 
-  constructor() {
+  /** Carga los datos de la vista desde los microservicios al abrirla. */
+  ngOnInit(): void {
     // GET /temas?estado=BANEADO y GET /comentarios?estado=BANEADO en ms-foro
     void this.moderacion.cargarContenidoModerado().then((r) => {
       if (!r.ok) this.avisos.error(r.error);

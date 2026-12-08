@@ -19,8 +19,10 @@ describe('ForoApi (ms-foro)', () => {
   afterEach(() => http.verify());
 
   it('categorias() hace GET /categorias', () => {
-    api.categorias().subscribe();
+    let recibidas = -1;
+    api.categorias().subscribe((c) => (recibidas = c.length));
     http.expectOne({ method: 'GET', url: `${URL}/categorias` }).flush([]);
+    expect(recibidas).toBe(0);
   });
 
   it('temas() sin filtros hace GET /temas sin parámetros', () => {
@@ -50,11 +52,13 @@ describe('ForoApi (ms-foro)', () => {
   });
 
   it('verTema() usa GET /temas/{id} y obtenerTema() GET /temas/{id}/estado', () => {
-    api.verTema(1).subscribe();
+    const titulos: string[] = [];
+    api.verTema(1).subscribe((t) => titulos.push(t.titulo));
     http.expectOne({ method: 'GET', url: `${URL}/temas/1` }).flush(TEMA_ANGULAR());
 
-    api.obtenerTema(1).subscribe();
+    api.obtenerTema(1).subscribe((t) => titulos.push(t.titulo));
     http.expectOne({ method: 'GET', url: `${URL}/temas/1/estado` }).flush(TEMA_ANGULAR());
+    expect(titulos.length).toBe(2);
   });
 
   it('publicar(), editarTema() y eliminarTema() usan POST, PUT y DELETE', () => {

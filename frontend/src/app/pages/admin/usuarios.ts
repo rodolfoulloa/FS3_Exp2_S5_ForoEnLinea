@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ModeracionFacade } from '../../facades/moderacion.facade';
 import { SesionFacade } from '../../facades/sesion.facade';
@@ -72,7 +72,7 @@ import { Avatar } from '../../shared/componentes';
     <p class="small text-body-secondary mt-2"><i class="bi bi-info-circle me-1"></i>No se puede quitar el rol, desactivar ni eliminar al último administrador activo.</p>
   `,
 })
-export class Usuarios {
+export class Usuarios implements OnInit {
   private readonly moderacion = inject(ModeracionFacade);
   private readonly sesion = inject(SesionFacade);
   private readonly avisos = inject(NotificacionService);
@@ -87,7 +87,8 @@ export class Usuarios {
     );
   });
 
-  constructor() {
+  /** Carga los datos de la vista desde los microservicios al abrirla. */
+  ngOnInit(): void {
     void this.cargar();
   }
 

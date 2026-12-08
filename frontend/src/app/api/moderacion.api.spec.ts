@@ -62,10 +62,12 @@ describe('ModeracionApi (ms-moderacion)', () => {
   });
 
   it('acciones() y resumen() usan GET /moderacion/acciones y /moderacion/resumen', () => {
-    api.acciones().subscribe();
+    let respuestas = 0;
+    api.acciones().subscribe(() => respuestas++);
     http.expectOne({ method: 'GET', url: `${URL}/moderacion/acciones` }).flush([]);
 
-    api.resumen().subscribe();
+    api.resumen().subscribe(() => respuestas++);
     http.expectOne({ method: 'GET', url: `${URL}/moderacion/resumen` }).flush({});
+    expect(respuestas).toBe(2);
   });
 });

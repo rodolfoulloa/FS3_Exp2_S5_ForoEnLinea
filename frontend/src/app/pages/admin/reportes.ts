@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ModeracionFacade } from '../../facades/moderacion.facade';
@@ -83,7 +83,7 @@ type Decision = 'banear' | 'descartar';
     }
   `,
 })
-export class Reportes {
+export class Reportes implements OnInit {
   protected readonly moderacion = inject(ModeracionFacade);
   private readonly avisos = inject(NotificacionService);
 
@@ -111,7 +111,8 @@ export class Reportes {
     this.seleccion.set({ reporte, decision });
   }
 
-  constructor() {
+  /** Carga los datos de la vista desde los microservicios al abrirla. */
+  ngOnInit(): void {
     // GET /reportes (ms-moderacion) y el contenido baneado (ms-foro) para mostrar su estado
     void this.cargar();
   }

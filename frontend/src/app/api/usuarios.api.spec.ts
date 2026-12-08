@@ -60,11 +60,15 @@ describe('UsuariosApi (ms-usuarios)', () => {
   });
 
   it('obtener() y listar() usan GET /usuarios', () => {
-    api.obtener(3).subscribe();
+    let alias = '';
+    let cantidad = -1;
+    api.obtener(3).subscribe((u) => (alias = u.alias));
     http.expectOne({ method: 'GET', url: `${URL}/usuarios/3` }).flush(USUARIO());
 
-    api.listar().subscribe();
+    api.listar().subscribe((l) => (cantidad = l.length));
     http.expectOne({ method: 'GET', url: `${URL}/usuarios` }).flush([]);
+    expect(alias).toBe('vale.soto');
+    expect(cantidad).toBe(0);
   });
 
   it('listar() envía los filtros de rol y texto como parámetros', () => {
