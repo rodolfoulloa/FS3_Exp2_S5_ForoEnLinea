@@ -78,7 +78,7 @@ public class UsuarioService extends AbstractCrudService<Usuario, Long> {
         if (texto != null && !texto.isBlank()) {
             List<Usuario> encontrados = usuarioRepository.buscarPorTexto(texto.trim());
             return rol == null || rol.isBlank() ? encontrados
-                    : encontrados.stream().filter(u -> u.getRol().getNombre().equalsIgnoreCase(rol)).toList();
+                    : encontrados.stream().filter(u -> u.getRol().getNombre().equalsIgnoreCase(rol.trim())).toList();
         }
         if (rol != null && !rol.isBlank()) {
             return usuarioRepository.findByRolNombreIgnoreCaseOrderByIdAsc(rol.trim());
@@ -96,7 +96,7 @@ public class UsuarioService extends AbstractCrudService<Usuario, Long> {
     public Usuario cambiarRol(Long id, String nombreRol) {
         Usuario u = obtenerPorId(id);
         Rol rol = buscarRol(nombreRol);
-        if (u.esAdmin() && !rol.esAdmin() && contarAdminsActivos() <= 1) {
+        if (!rol.esAdmin() && esUltimoAdminActivo(u)) {
             throw new ReglaNegocioException("No se puede quitar el rol ADMIN al último administrador activo");
         }
         u.setRol(rol);
@@ -108,7 +108,7 @@ public class UsuarioService extends AbstractCrudService<Usuario, Long> {
     @Transactional
     public Usuario cambiarEstado(Long id, boolean activo) {
         Usuario u = obtenerPorId(id);
-        if (!activo && u.esAdmin() && contarAdminsActivos() <= 1) {
+        if (!activo && esUltimoAdminActivo(u)) {
             throw new ReglaNegocioException("No se puede desactivar al último administrador activo");
         }
         u.setActivo(activo);
@@ -133,7 +133,7 @@ public class UsuarioService extends AbstractCrudService<Usuario, Long> {
     @Transactional
     public void eliminar(Long id) {
         Usuario u = obtenerPorId(id);
-        if (u.esAdmin() && contarAdminsActivos() <= 1) {
+        if (esUltimoAdminActivo(u)) {
             throw new ReglaNegocioException("No se puede eliminar al último administrador activo");
         }
         super.eliminar(id);
@@ -152,5 +152,10 @@ public class UsuarioService extends AbstractCrudService<Usuario, Long> {
         return usuarioRepository.findByRolNombreIgnoreCaseOrderByIdAsc(Rol.ADMIN).stream()
                 .filter(a -> Boolean.TRUE.equals(a.getActivo()))
                 .count();
+    }
+
+    /** Un ADMIN inactivo no cuenta: solo se protege al último administrador que está activo. */
+    private boolean esUltimoAdminActivo(Usuario u) {
+        return u.esAdmin() && Boolean.TRUE.equals(u.getActivo()) && contarAdminsActivos() <= 1;
     }
 }
