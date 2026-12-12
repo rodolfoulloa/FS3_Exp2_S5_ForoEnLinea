@@ -31,18 +31,18 @@ flowchart LR
 
 ## 1. Publicar las imágenes en Docker Hub (desde el PC)
 
-> Ya publicadas en **https://hub.docker.com/u/rodolfoulloa** (`agora-ms-usuarios`, `agora-ms-foro`, `agora-ms-moderacion` y `agora-frontend`, etiquetas `1.0.0` y `latest`), todas públicas.
+> Ya publicadas en **https://hub.docker.com/u/rodolfoulloa** (`agora-ms-usuarios`, `agora-ms-foro`, `agora-ms-moderacion` y `agora-frontend`, etiquetas `1.0.0`, `3.0.0` y `latest`), todas públicas. La nube ejecuta la **3.0.0**.
 
 Requisito: una cuenta en [hub.docker.com](https://hub.docker.com) y Docker Desktop.
 
 ```powershell
 docker login
-powershell -ExecutionPolicy Bypass -File .\scripts\publicar-imagenes.ps1 -Usuario rodolfoulloa -Version 1.0.0
+powershell -ExecutionPolicy Bypass -File .\scripts\publicar-imagenes.ps1 -Usuario rodolfoulloa -Version 3.0.0
 ```
 
 `-ExecutionPolicy Bypass` permite ejecutar el script solo en esa llamada, sin cambiar la política de ejecución de Windows. Sin esa opción, PowerShell responde *"la ejecución de scripts está deshabilitada en este sistema"*.
 
-Se publican 4 imágenes, cada una con las etiquetas `1.0.0` y `latest`:
+Se publican 4 imágenes, cada una con las etiquetas de la versión (hoy `3.0.0`) y `latest`:
 
 | Imagen | Puerto | Contenido |
 |---|---|---|
@@ -79,7 +79,11 @@ El servidor (Debian 13, x86_64) solo necesita Docker con Compose. En la carpeta 
    DB_USER=ADMIN
    DB_PASSWORD=tu_clave
    DOCKERHUB_USER=rodolfoulloa
-   VERSION=1.0.0
+   VERSION=3.0.0
+   # URL públicas de las APIs: el frontend las escribe en config.js y el navegador las consume
+   URL_USUARIOS=https://agora-usuarios.ulloa.cc
+   URL_FORO=https://agora-foro.ulloa.cc
+   URL_MODERACION=https://agora-moderacion.ulloa.cc
    BIND=127.0.0.1
    PUERTO_USUARIOS=4101
    PUERTO_FORO=4102
