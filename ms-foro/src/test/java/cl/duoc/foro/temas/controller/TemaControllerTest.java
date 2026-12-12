@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -20,6 +21,7 @@ import cl.duoc.foro.temas.dto.ForoDtos.ComentarioRequest;
 import cl.duoc.foro.temas.dto.ForoDtos.TemaRequest;
 import cl.duoc.foro.temas.exception.AccesoDenegadoException;
 import cl.duoc.foro.temas.exception.ContenidoNoDisponibleException;
+import cl.duoc.foro.temas.exception.RecursoNoEncontradoException;
 import cl.duoc.foro.temas.exception.ServicioNoDisponibleException;
 import cl.duoc.foro.temas.factory.ForoFactory;
 import cl.duoc.foro.temas.model.Categoria;
@@ -178,6 +180,76 @@ class TemaControllerTest {
         mockMvc.perform(post("/temas/10/comentarios").header("X-Usuario-Id", 4).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"contenido\":\"\"}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void ver_temaActivo_devuelveElTemaConSusComentarios() throws Exception {
+        when(temaService.ver(10L)).thenReturn(tema());
+        when(temaService.contarComentarios(10L)).thenReturn(2L);
+
+        mockMvc.perform(get("/temas/10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(10))
+                .andExpect(jsonPath("$.categoriaId").value(1))
+                .andExpect(jsonPath("$.comentarios").value(2));
+    }
+
+    @Test
+    void ver_conIdNoNumerico_devuelve400() throws Exception {
+        mockMvc.perform(get("/temas/abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("El parámetro 'id' no es válido"));
+    }
+
+    @Test
+    void estado_devuelveElTemaSinSumarVisitas() throws Exception {
+        Tema baneado = tema();
+        baneado.setEstado(EstadoContenido.BANEADO);
+        baneado.setMotivoBaneo("Spam");
+        when(temaService.obtenerPorId(10L)).thenReturn(baneado);
+
+        mockMvc.perform(get("/temas/10/estado"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("BANEADO"))
+                .andExpect(jsonPath("$.motivoBaneo").value("Spam"));
+        verify(temaService, never()).ver(anyLong());
+    }
+
+    @Test
+    void estado_temaInexistente_devuelve404() throws Exception {
+        when(temaService.obtenerPorId(99L)).thenThrow(new RecursoNoEncontradoException("tema", 99L));
+
+        mockMvc.perform(get("/temas/99/estado"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("No existe un tema con ID 99"));
+    }
+
+    @Test
+    void editar_porElAutor_devuelveElTemaEditado() throws Exception {
+        when(temaService.editar(eq(10L), any(TemaRequest.class), eq(3L))).thenReturn(tema());
+
+        mockMvc.perform(put("/temas/10").header("X-Usuario-Id", 3).contentType(MediaType.APPLICATION_JSON).content(TEMA_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.titulo").value("¿Angular o React en 2026?"));
+    }
+
+    @Test
+    void editar_conJsonMalformado_devuelve400() throws Exception {
+        mockMvc.perform(put("/temas/10").header("X-Usuario-Id", 3).contentType(MediaType.APPLICATION_JSON).content("{titulo"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("El cuerpo de la solicitud no es un JSON válido"));
+    }
+
+    @Test
+    void comentarios_incluyendoBaneados_devuelveLaLista() throws Exception {
+        Comentario c = Comentario.builder().id(51L).tema(tema()).autor(6L, "tomas.dev").contenido("Comentario moderado").build();
+        c.setEstado(EstadoContenido.BANEADO);
+        when(comentarioService.listarDeTema(10L, true)).thenReturn(List.of(c));
+
+        mockMvc.perform(get("/temas/10/comentarios").param("incluirBaneados", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(51))
+                .andExpect(jsonPath("$[0].estado").value("BANEADO"));
     }
 
     @Test

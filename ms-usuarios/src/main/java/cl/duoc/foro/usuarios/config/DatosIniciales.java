@@ -6,6 +6,7 @@ import cl.duoc.foro.usuarios.repository.RolRepository;
 import cl.duoc.foro.usuarios.repository.UsuarioRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -17,7 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
  * microservicio (si las tablas están vacías). Así la demo funciona igual en
  * local, en Docker y en la nube. Equivale a sql/01_ms_usuarios.sql.
  *
- * Contraseñas de prueba: Admin#2025 (administradores) y Foro#2025 (usuarios).
+ * Las contraseñas de prueba vienen de application.properties (app.demo.*), que a su vez
+ * acepta las variables CLAVE_DEMO_ADMIN y CLAVE_DEMO_USUARIO: no quedan escritas en el código.
  */
 @Component
 @Profile("!test")
@@ -28,12 +30,18 @@ public class DatosIniciales implements CommandLineRunner {
     private final RolRepository rolRepository;
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
+    private final String claveDemoAdmin;
+    private final String claveDemoUsuario;
 
     public DatosIniciales(RolRepository rolRepository, UsuarioRepository usuarioRepository,
-                          PasswordEncoder passwordEncoder) {
+                          PasswordEncoder passwordEncoder,
+                          @Value("${app.demo.clave-admin}") String claveDemoAdmin,
+                          @Value("${app.demo.clave-usuario}") String claveDemoUsuario) {
         this.rolRepository = rolRepository;
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
+        this.claveDemoAdmin = claveDemoAdmin;
+        this.claveDemoUsuario = claveDemoUsuario;
     }
 
     @Override
@@ -47,8 +55,8 @@ public class DatosIniciales implements CommandLineRunner {
         if (usuarioRepository.count() == 0) {
             Rol admin = rolRepository.findByNombreIgnoreCase(Rol.ADMIN).orElseThrow();
             Rol usuario = rolRepository.findByNombreIgnoreCase(Rol.USUARIO).orElseThrow();
-            String claveAdmin = passwordEncoder.encode("Admin#2025");
-            String claveUsuario = passwordEncoder.encode("Foro#2025");
+            String claveAdmin = passwordEncoder.encode(claveDemoAdmin);
+            String claveUsuario = passwordEncoder.encode(claveDemoUsuario);
             guardar("Camila Rojas", "camila.admin", "camila@agora.cl", claveAdmin, admin,
                     "Administradora de Ágora. Velo por que las conversaciones sean respetuosas.");
             guardar("Diego Fuentes", "diego.mod", "diego@agora.cl", claveAdmin, admin,

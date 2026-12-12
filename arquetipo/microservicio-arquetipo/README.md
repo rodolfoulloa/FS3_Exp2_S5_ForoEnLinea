@@ -1,8 +1,17 @@
 # microservicio-arquetipo
 
-Arquetipo Maven propio (`cl.duoc.arquetipos:microservicio-arquetipo:1.1.0`) para generar microservicios **Spring Boot 3 + Java 21 + Oracle Autonomous Database**. Cada proyecto generado trae el CRUD completo de una entidad, organizado en capas y con patrones de diseño ya aplicados.
+Arquetipo Maven propio (`cl.duoc.arquetipos:microservicio-arquetipo:1.2.0`) para generar microservicios **Spring Boot 3 + Java 21 + Oracle Autonomous Database**. Cada proyecto generado trae el CRUD completo de una entidad, organizado en capas y con patrones de diseño ya aplicados.
 
-Lo creé en la semana 4 (repositorio `FS3_Exp1_S1`, versión 1.0.0) y en la semana 5 lo evolucioné a la **1.1.0** para el Sistema de Foros en Línea. Con él se generaron los tres microservicios de este repositorio: `ms-usuarios`, `ms-foro` y `ms-moderacion`.
+Lo creé en la semana 4 (repositorio `FS3_Exp1_S1`, versión 1.0.0) y en la semana 5 lo evolucioné a la **1.1.0** para el Sistema de Foros en Línea. Con él se generaron los tres microservicios de este repositorio: `ms-usuarios`, `ms-foro` y `ms-moderacion`. En la semana 9 (Evaluación Final Transversal) pasó a la **1.2.0**.
+
+## Novedades de la versión 1.2.0
+
+| Cambio | Para qué |
+|---|---|
+| Plugin `jacoco-maven-plugin` 0.8.13 | `mvn test` deja el reporte de cobertura en `target/site/jacoco` (HTML, XML y CSV) |
+| Propiedades `sonar.*` en el `pom.xml` | `mvn sonar:sonar -Dsonar.token=...` publica pruebas y cobertura en SonarQube sin configuración extra (`sonar.projectKey` = `artifactId`) |
+
+Los tres microservicios de Ágora recibieron el mismo cambio, con un umbral de 80 % de líneas (`jacoco:check` en `mvn verify`).
 
 ## Novedades de la versión 1.1.0
 
@@ -86,7 +95,7 @@ cd arquetipo\microservicio-arquetipo
 .\mvnw.cmd install
 ```
 
-Lo deja en el repositorio local (`~/.m2/repository/cl/duoc/arquetipos/microservicio-arquetipo/1.1.0`). Antes de instalar, ejecuta la prueba de integración.
+Lo deja en el repositorio local (`~/.m2/repository/cl/duoc/arquetipos/microservicio-arquetipo/1.2.0`). Antes de instalar, ejecuta la prueba de integración.
 
 ## Generar un microservicio
 
@@ -94,7 +103,7 @@ Lo deja en el repositorio local (`~/.m2/repository/cl/duoc/arquetipos/microservi
 mvn archetype:generate `
   -DarchetypeGroupId=cl.duoc.arquetipos `
   -DarchetypeArtifactId=microservicio-arquetipo `
-  -DarchetypeVersion=1.1.0 `
+  -DarchetypeVersion=1.2.0 `
   -DgroupId=cl.duoc -DartifactId=biblioteca -Dversion=2.0.0 `
   -Dpackage=cl.duoc.biblioteca `
   -Dentidad=Libro -Drecurso=libros -Dtabla=LIBROS `
