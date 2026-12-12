@@ -450,6 +450,34 @@ Las propiedades `sonar.projectKey` y `sonar.coverage.jacoco.xmlReportPaths` ya e
 
 ## Evidencias
 
+### Semana 9 (EFT): cobertura del backend en SonarQube y despliegue en la nube
+
+Los 4 proyectos de Ágora en SonarQube, todos con el Quality Gate aprobado y la cobertura sobre el 80 %:
+
+![SonarQube: los 4 proyectos de Ágora con Quality Gate aprobado y cobertura de 97,4 % a 99,0 %](docs/evidencias/eft-01-sonarqube-proyectos.jpg)
+
+| ms-usuarios (97,4 %) | ms-foro (98,5 %) | ms-moderacion (98,6 %) |
+|---|---|---|
+| <img src="docs/evidencias/eft-02-sonarqube-ms-usuarios.jpg" width="300" alt="SonarQube ms-usuarios"> | <img src="docs/evidencias/eft-03-sonarqube-ms-foro.jpg" width="300" alt="SonarQube ms-foro"> | <img src="docs/evidencias/eft-04-sonarqube-ms-moderacion.jpg" width="300" alt="SonarQube ms-moderacion"> |
+
+![SonarQube: cobertura por archivo de ms-moderacion](docs/evidencias/eft-05-sonarqube-cobertura-moderacion.jpg)
+
+La versión 3.0.0 ejecutándose en la nube. Los datos de la portada (10 temas, 15 comentarios y 6 categorías) vienen de ms-foro y de Oracle Cloud:
+
+![Ágora en https://agora.ulloa.cc](docs/evidencias/eft-06-nube-inicio.jpg)
+
+```text
+$ docker compose ps          # servidor ulloa.cc
+NAME                    IMAGE                                    STATUS
+agora-frontend-1        rodolfoulloa/agora-frontend:3.0.0        Up
+agora-ms-foro-1         rodolfoulloa/agora-ms-foro:3.0.0         Up
+agora-ms-moderacion-1   rodolfoulloa/agora-ms-moderacion:3.0.0   Up
+agora-ms-usuarios-1     rodolfoulloa/agora-ms-usuarios:3.0.0     Up
+
+$ curl https://agora.ulloa.cc/config.js
+window.__AGORA_CONFIG__ = { usuariosUrl: "https://agora-usuarios.ulloa.cc", foroUrl: "https://agora-foro.ulloa.cc", moderacionUrl: "https://agora-moderacion.ulloa.cc" };
+```
+
 ### Semana 8: Karma y SonarQube
 
 Karma ejecuta las 496 pruebas y genera la cobertura con Istanbul:
