@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.any;
 
 import cl.duoc.foro.usuarios.dto.AuthDtos.RecuperarResponse;
+import cl.duoc.foro.usuarios.dto.RegistroRequest;
 import cl.duoc.foro.usuarios.exception.AccesoDenegadoException;
 import cl.duoc.foro.usuarios.exception.CredencialesInvalidasException;
 import cl.duoc.foro.usuarios.exception.ReglaNegocioException;
@@ -113,5 +114,59 @@ class AuthServiceTest {
         assertThatThrownBy(() -> authService.restablecer("valentina@correo.cl", "123456", "Nueva#2025"))
                 .isInstanceOf(ReglaNegocioException.class)
                 .hasMessage("El código no es válido o ya expiró");
+    }
+
+    @Test
+    void registrar_creaElUsuarioConRolUsuarioYClaveCifrada() {
+        Rol rolUsuario = new Rol(Rol.USUARIO, "Usuario");
+        when(usuarioService.buscarRol(Rol.USUARIO)).thenReturn(rolUsuario);
+        when(usuarioService.crear(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Usuario creado = authService.registrar(new RegistroRequest(" Ana Prueba ", "ana.prueba",
+                "Ana@Correo.cl", "Prueba#2025", "Prueba#2025", true));
+
+        assertThat(creado.getNombre()).isEqualTo("Ana Prueba");
+        assertThat(creado.getEmail()).isEqualTo("ana@correo.cl");
+        assertThat(creado.getRol()).isSameAs(rolUsuario);
+        assertThat(creado.getPasswordHash()).isNotEqualTo("Prueba#2025");
+        assertThat(encoder.matches("Prueba#2025", creado.getPasswordHash())).isTrue();
+    }
+
+    @Test
+    void login_conCredencialInexistente_lanza401() {
+        when(usuarioRepository.buscarPorCredencial("nadie")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> authService.login("  nadie  ", "Foro#2025"))
+                .isInstanceOf(CredencialesInvalidasException.class);
+    }
+
+    @Test
+    void restablecer_conEmailInexistente_lanzaReglaDeNegocio() {
+        when(usuarioRepository.findByEmailIgnoreCase("nadie@correo.cl")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> authService.restablecer("nadie@correo.cl", "123456", "Nueva#2025"))
+                .isInstanceOf(ReglaNegocioException.class)
+                .hasMessage("El código no es válido o ya expiró");
+    }
+
+    @Test
+    void restablecer_conCodigoIncorrecto_lanzaReglaDeNegocio() {
+        vale.setCodigoRecuperacion("123456");
+        vale.setCodigoExpira(LocalDateTime.now().plusMinutes(5));
+        when(usuarioRepository.findByEmailIgnoreCase("valentina@correo.cl")).thenReturn(Optional.of(vale));
+
+        assertThatThrownBy(() -> authService.restablecer("valentina@correo.cl", "654321", "Nueva#2025"))
+                .isInstanceOf(ReglaNegocioException.class);
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    void restablecer_sinFechaDeExpiracion_lanzaReglaDeNegocio() {
+        vale.setCodigoRecuperacion("123456");
+        when(usuarioRepository.findByEmailIgnoreCase("valentina@correo.cl")).thenReturn(Optional.of(vale));
+
+        assertThatThrownBy(() -> authService.restablecer("valentina@correo.cl", "123456", "Nueva#2025"))
+                .isInstanceOf(ReglaNegocioException.class);
+        assertThat(encoder.matches("Foro#2025", vale.getPasswordHash())).isTrue();
     }
 }

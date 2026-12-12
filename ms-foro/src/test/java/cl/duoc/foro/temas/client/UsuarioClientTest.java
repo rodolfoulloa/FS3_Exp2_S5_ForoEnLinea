@@ -3,11 +3,16 @@ package cl.duoc.foro.temas.client;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withResourceNotFound;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import cl.duoc.foro.temas.exception.AccesoDenegadoException;
 import cl.duoc.foro.temas.exception.RecursoNoEncontradoException;
+import cl.duoc.foro.temas.exception.ServicioNoDisponibleException;
+import java.net.SocketTimeoutException;
+import org.springframework.web.client.ResourceAccessException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -70,5 +75,34 @@ class UsuarioClientTest {
         responder(1, "{\"id\":1,\"alias\":\"camila.admin\",\"rol\":\"ADMIN\",\"activo\":true}");
 
         assertThat(cliente.exigirAdmin(1L).alias()).isEqualTo("camila.admin");
+    }
+
+    @Test
+    void obtener_conMsUsuariosSinResponder_lanza503() {
+        servidor.expect(requestTo("http://ms-usuarios/usuarios/3"))
+                .andRespond(withException(new SocketTimeoutException("Read timed out")));
+
+        assertThatThrownBy(() -> cliente.obtener(3L))
+                .isInstanceOf(ServicioNoDisponibleException.class)
+                .hasMessage("El microservicio de usuarios no está disponible")
+                .hasCauseInstanceOf(ResourceAccessException.class);
+    }
+
+    @Test
+    void obtener_conErrorInternoDeMsUsuarios_lanza503() {
+        servidor.expect(requestTo("http://ms-usuarios/usuarios/3")).andRespond(withServerError());
+
+        assertThatThrownBy(() -> cliente.obtener(3L))
+                .isInstanceOf(ServicioNoDisponibleException.class)
+                .hasMessage("Error al comunicarse con el microservicio de usuarios");
+    }
+
+    @Test
+    void obtenerActivo_conActivoNulo_loTrataComoDesactivado() {
+        responder(4, "{\"id\":4,\"alias\":\"mati.gamer\",\"rol\":\"USUARIO\"}");
+
+        assertThatThrownBy(() -> cliente.obtenerActivo(4L))
+                .isInstanceOf(AccesoDenegadoException.class)
+                .hasMessage("La cuenta mati.gamer está desactivada");
     }
 }

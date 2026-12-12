@@ -11,7 +11,10 @@ import cl.duoc.foro.temas.client.UsuarioClient;
 import cl.duoc.foro.temas.dto.ForoDtos.ComentarioRequest;
 import cl.duoc.foro.temas.dto.UsuarioRemoto;
 import cl.duoc.foro.temas.exception.AccesoDenegadoException;
+import cl.duoc.foro.temas.event.EventoEntidad;
+import cl.duoc.foro.temas.event.TipoEvento;
 import cl.duoc.foro.temas.exception.ContenidoNoDisponibleException;
+import cl.duoc.foro.temas.exception.RecursoNoEncontradoException;
 import cl.duoc.foro.temas.exception.ReglaNegocioException;
 import cl.duoc.foro.temas.factory.ForoFactory;
 import cl.duoc.foro.temas.model.Categoria;
@@ -24,6 +27,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
@@ -114,5 +118,130 @@ class ComentarioServiceTest {
         verify(usuarioClient).exigirAdmin(1L);
         assertThat(c.getEstado()).isEqualTo(EstadoContenido.BANEADO);
         assertThat(c.getMotivoBaneo()).isEqualTo("Lenguaje ofensivo");
+    }
+
+    private Comentario comentarioDe(Long autorId) {
+        return Comentario.builder().id(50L).tema(tema).autor(autorId, "mati.gamer").contenido("Hola").build();
+    }
+
+    @Test
+    void listar_incluyendoBaneados_devuelveTodosAunqueElTemaEsteBaneado() {
+        tema.setEstado(EstadoContenido.BANEADO);
+        Comentario c = comentarioDe(4L);
+        when(temaService.obtenerPorId(10L)).thenReturn(tema);
+        when(comentarioRepository.findByTemaIdOrderByFechaAscIdAsc(10L)).thenReturn(List.of(c));
+
+        assertThat(servicio.listarDeTema(10L, true)).containsExactly(c);
+        verify(comentarioRepository, never()).findByTemaIdAndEstadoOrderByFechaAscIdAsc(any(), any());
+    }
+
+    @Test
+    void listarPorEstado_exigeAdmin() {
+        Comentario c = comentarioDe(4L);
+        when(comentarioRepository.findByEstadoOrderByFechaDesc(EstadoContenido.BANEADO)).thenReturn(List.of(c));
+
+        assertThat(servicio.listarPorEstado(EstadoContenido.BANEADO, 1L)).containsExactly(c);
+        verify(usuarioClient).exigirAdmin(1L);
+    }
+
+    @Test
+    void listarPorEstado_sinSerAdmin_lanza403() {
+        when(usuarioClient.exigirAdmin(3L)).thenThrow(new AccesoDenegadoException("Esta operación requiere el rol ADMIN"));
+
+        assertThatThrownBy(() -> servicio.listarPorEstado(EstadoContenido.BANEADO, 3L))
+                .isInstanceOf(AccesoDenegadoException.class);
+        verify(comentarioRepository, never()).findByEstadoOrderByFechaDesc(any());
+    }
+
+    @Test
+    void obtenerPorId_inexistente_lanza404() {
+        when(comentarioRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> servicio.obtenerPorId(99L))
+                .isInstanceOf(RecursoNoEncontradoException.class)
+                .hasMessage("No existe un comentario con ID 99");
+    }
+
+    @Test
+    void comentar_publicaEventoCreado() {
+        when(temaService.obtenerPorId(10L)).thenReturn(tema);
+        when(usuarioClient.obtenerActivo(4L)).thenReturn(new UsuarioRemoto(4L, "mati.gamer", "USUARIO", true));
+        when(comentarioRepository.save(any(Comentario.class))).thenAnswer(inv -> {
+            Comentario c = inv.getArgument(0);
+            c.setId(77L);
+            return c;
+        });
+
+        Comentario c = servicio.comentar(10L, new ComentarioRequest("Comentario nuevo"), 4L);
+
+        assertThat(c.getTema()).isSameAs(tema);
+        ArgumentCaptor<EventoEntidad> captor = ArgumentCaptor.forClass(EventoEntidad.class);
+        verify(publicador).publishEvent(captor.capture());
+        assertThat(captor.getValue().tipo()).isEqualTo(TipoEvento.CREADO);
+        assertThat(captor.getValue().recurso()).isEqualTo("comentario");
+        assertThat(captor.getValue().id()).isEqualTo(77L);
+    }
+
+    @Test
+    void editar_porElAutor_actualizaElContenido() {
+        Comentario c = comentarioDe(4L);
+        when(comentarioRepository.findById(50L)).thenReturn(Optional.of(c));
+        when(usuarioClient.obtenerActivo(4L)).thenReturn(new UsuarioRemoto(4L, "mati.gamer", "USUARIO", true));
+        when(comentarioRepository.save(c)).thenReturn(c);
+
+        Comentario editado = servicio.editar(50L, new ComentarioRequest("  Texto corregido  "), 4L);
+
+        assertThat(editado.getContenido()).isEqualTo("Texto corregido");
+        ArgumentCaptor<EventoEntidad> captor = ArgumentCaptor.forClass(EventoEntidad.class);
+        verify(publicador).publishEvent(captor.capture());
+        assertThat(captor.getValue().tipo()).isEqualTo(TipoEvento.ACTUALIZADO);
+    }
+
+    @Test
+    void editar_comentarioBaneado_lanzaReglaDeNegocio() {
+        Comentario c = comentarioDe(4L);
+        c.setEstado(EstadoContenido.BANEADO);
+        when(comentarioRepository.findById(50L)).thenReturn(Optional.of(c));
+
+        assertThatThrownBy(() -> servicio.editar(50L, new ComentarioRequest("Cambio"), 4L))
+                .isInstanceOf(ReglaNegocioException.class)
+                .hasMessage("No se puede editar un comentario baneado");
+        verify(comentarioRepository, never()).save(any());
+    }
+
+    @Test
+    void eliminar_porElAutor_noExigeAdmin() {
+        when(comentarioRepository.findById(50L)).thenReturn(Optional.of(comentarioDe(4L)));
+        when(comentarioRepository.existsById(50L)).thenReturn(true);
+
+        servicio.eliminar(50L, 4L);
+
+        verify(usuarioClient, never()).exigirAdmin(any());
+        verify(comentarioRepository).deleteById(50L);
+    }
+
+    @Test
+    void eliminar_porOtroUsuario_exigeAdmin() {
+        when(comentarioRepository.findById(50L)).thenReturn(Optional.of(comentarioDe(4L)));
+        when(comentarioRepository.existsById(50L)).thenReturn(true);
+
+        servicio.eliminar(50L, 1L);
+
+        verify(usuarioClient).exigirAdmin(1L);
+        verify(comentarioRepository).deleteById(50L);
+    }
+
+    @Test
+    void moderar_alRestaurar_borraElMotivo() {
+        Comentario c = comentarioDe(4L);
+        c.setEstado(EstadoContenido.BANEADO);
+        c.setMotivoBaneo("Lenguaje ofensivo");
+        when(comentarioRepository.findById(50L)).thenReturn(Optional.of(c));
+        when(comentarioRepository.save(c)).thenReturn(c);
+
+        Comentario restaurado = servicio.moderar(50L, EstadoContenido.ACTIVO, "ignorado", 1L);
+
+        assertThat(restaurado.getEstado()).isEqualTo(EstadoContenido.ACTIVO);
+        assertThat(restaurado.getMotivoBaneo()).isNull();
     }
 }
