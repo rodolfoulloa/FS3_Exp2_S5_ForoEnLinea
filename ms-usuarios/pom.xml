@@ -10,7 +10,7 @@
 
     <groupId>cl.duoc.foro</groupId>
     <artifactId>ms-usuarios</artifactId>
-    <version>1.0.0</version>
+    <version>3.0.0</version>
     <name>ms-usuarios</name>
     <description>Ágora · Microservicio de usuarios: registro, inicio de sesión, recuperación de contraseña, perfil y administración (generado con microservicio-arquetipo 1.1.0)</description>
 

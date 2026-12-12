@@ -7,7 +7,7 @@
 # 127.0.0.1 y Cloudflare Tunnel los expone con HTTPS en agora*.ulloa.cc.
 services:
   ms-usuarios:
-    image: ${DOCKERHUB_USER}/agora-ms-usuarios:${VERSION:-1.0.0}
+    image: ${DOCKERHUB_USER}/agora-ms-usuarios:${VERSION:-3.0.0}
     env_file: .env
     # La base Always Free admite ~30 sesiones en total: 3 conexiones por microservicio
     # (el valor por defecto de Hikari, 10, copa la base con solo 3 servicios).
@@ -23,7 +23,7 @@ services:
     restart: unless-stopped
 
   ms-foro:
-    image: ${DOCKERHUB_USER}/agora-ms-foro:${VERSION:-1.0.0}
+    image: ${DOCKERHUB_USER}/agora-ms-foro:${VERSION:-3.0.0}
     env_file: .env
     # La base Always Free admite ~30 sesiones en total: 3 conexiones por microservicio
     # (el valor por defecto de Hikari, 10, copa la base con solo 3 servicios).
@@ -42,7 +42,7 @@ services:
     restart: unless-stopped
 
   ms-moderacion:
-    image: ${DOCKERHUB_USER}/agora-ms-moderacion:${VERSION:-1.0.0}
+    image: ${DOCKERHUB_USER}/agora-ms-moderacion:${VERSION:-3.0.0}
     env_file: .env
     # La base Always Free admite ~30 sesiones en total: 3 conexiones por microservicio
     # (el valor por defecto de Hikari, 10, copa la base con solo 3 servicios).
@@ -63,7 +63,7 @@ services:
     restart: unless-stopped
 
   frontend:
-    image: ${DOCKERHUB_USER}/agora-frontend:${VERSION:-1.0.0}
+    image: ${DOCKERHUB_USER}/agora-frontend:${VERSION:-3.0.0}
     # URL pública de cada microservicio: el navegador las consume directamente (CORS).
     # Vacías = microservicios locales (http://localhost:8081, :8082 y :8083).
     environment:

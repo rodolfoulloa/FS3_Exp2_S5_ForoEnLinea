@@ -10,7 +10,7 @@
 
     <groupId>cl.duoc.foro</groupId>
     <artifactId>ms-moderacion</artifactId>
-    <version>1.0.0</version>
+    <version>3.0.0</version>
     <name>ms-moderacion</name>
     <description>Ágora · Microservicio de moderación: reportes de contenido y gestión de temas y comentarios por un administrador (generado con microservicio-arquetipo 1.1.0)</description>
 

@@ -10,7 +10,7 @@
 
     <groupId>cl.duoc.foro</groupId>
     <artifactId>ms-foro</artifactId>
-    <version>1.0.0</version>
+    <version>3.0.0</version>
     <name>ms-foro</name>
     <description>Ágora · Microservicio del foro: búsqueda, visualización, publicación y comentarios de temas (generado con microservicio-arquetipo 1.1.0)</description>
 
