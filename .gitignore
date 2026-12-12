@@ -21,3 +21,6 @@ Thumbs.db
 # Configuración local no versionada (keepalive de la BD, etc.)
 docker-compose.override.yml
 keepalive/
+
+# Caché del scanner de SonarQube (mvn sonar:sonar)
+.sonar/
