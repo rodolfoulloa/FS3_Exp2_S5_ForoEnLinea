@@ -2,6 +2,22 @@
 
 Cambios relevantes del proyecto. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones usan [versionado semántico](https://semver.org/lang/es/).
 
+## [3.0.0] - 2026-12-11 · Semana 9: Evaluación Final Transversal
+
+### Agregado
+- **Pruebas del backend con cobertura sobre el 80 % en SonarQube:** 315 pruebas (ms-usuarios 121, ms-foro 105 y ms-moderacion 89) con Mockito, `@WebMvcTest` y `MockRestServiceServer`, sin Oracle ni red. Cobertura en SonarQube: 97,4 %, 98,5 % y 98,6 %.
+- `jacoco-maven-plugin` en los 3 microservicios: reporte en `target/site/jacoco` y umbral de 80 % de líneas en `mvn verify`.
+- Propiedades de SonarQube (`sonar.projectKey`, `sonar.coverage.jacoco.xmlReportPaths`) en cada `pom.xml`: proyectos `agora-ms-usuarios`, `agora-ms-foro` y `agora-ms-moderacion`.
+- **Arquetipo 1.2.0:** el proyecto generado trae JaCoCo y las propiedades de SonarQube.
+
+### Corregido
+- ms-usuarios: un ADMIN inactivo ya no bloquea el cambio de rol, la desactivación ni la eliminación de otro ADMIN (la regla del último administrador solo protege al último **activo**).
+- ms-usuarios: el filtro por rol con texto de búsqueda ignora los espacios, igual que el filtro por rol solo.
+- ms-usuarios: las contraseñas de los usuarios semilla salen de `application.properties` (`CLAVE_DEMO_ADMIN`, `CLAVE_DEMO_USUARIO`) en vez de estar escritas en el código (SonarQube S6437).
+
+### Cambiado
+- **Despliegue en la nube con la versión 3.0.0:** imágenes publicadas en Docker Hub y ejecutadas en ulloa.cc. El frontend en https://agora.ulloa.cc consume las APIs públicas de los 3 microservicios (`URL_USUARIOS`, `URL_FORO` y `URL_MODERACION` en el `.env` del servidor).
+
 ## [2.0.2] - 2026-12-08
 
 ### Corregido

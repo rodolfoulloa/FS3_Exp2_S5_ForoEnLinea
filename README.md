@@ -1,28 +1,30 @@
 # Ágora · Sistema de Foros en Línea
 
-DSY2205 Desarrollo Full Stack III · **Experiencia 3 · Semana 8** · Actividad sumativa *"Presentando el desarrollo Full Stack Final"*. Continúa la sumativa de la Experiencia 2 (semana 5, *"Desarrollando nuestro proyecto bajo lineamientos empresariales"*).
+DSY2205 Desarrollo Full Stack III · **Semana 9 · Evaluación Final Transversal (EFT)**. Reúne el trabajo de la Experiencia 2 (semana 5, *"Desarrollando nuestro proyecto bajo lineamientos empresariales"*) y de la Experiencia 3 (semana 8, *"Presentando el desarrollo Full Stack Final"*).
 
 **Ágora** es un foro en línea con **6 categorías** de temas (Tecnología, Videojuegos, Cine y Series, Deportes, Música y Ciencia) y **2 roles**: `USUARIO` y `ADMIN`. Se compone de:
 
 - **3 microservicios** Spring Boot generados con un **arquetipo Maven propio**, con CRUD sobre **Oracle Autonomous Database** y probados con **Postman**.
 - Un **frontend Angular 22.3 + Bootstrap 5.3** responsive que **consume los 3 microservicios mediante sus APIs** y guarda los datos en arreglos (signals) de Angular.
-- **Pruebas unitarias del frontend con Karma + Jasmine** (496 pruebas) y **cobertura medida en SonarQube: 99,0 %** (100 % de líneas), con el Quality Gate aprobado.
-- **Docker**: imágenes publicadas en Docker Hub (Container Registry) y desplegadas en la nube en **https://agora.ulloa.cc** (servidor propio con Docker y HTTPS de Cloudflare; Play with Docker fue dado de baja el 1 de marzo de 2026).
+- **Pruebas unitarias con cobertura medida en SonarQube** sobre el 80 % en los 4 proyectos: frontend con Karma + Jasmine (496 pruebas, **99,0 %**) y microservicios con JUnit 5 + JaCoCo (315 pruebas, **97,4 % a 98,6 %**). Quality Gate aprobado en todos.
+- **Docker**: imágenes 3.0.0 publicadas en Docker Hub (Container Registry) y desplegadas en la nube en **https://agora.ulloa.cc**, donde el frontend consume las APIs públicas de los 3 microservicios (servidor propio con Docker y HTTPS de Cloudflare; Play with Docker fue dado de baja el 1 de marzo de 2026).
 
 | Versión | Fecha | Contenido |
 |---|---|---|
+| `v3.0.0` | 2026-12-11 | **Semana 9 (EFT):** pruebas del backend con JaCoCo (315, sobre 97 % en SonarQube), correcciones en ms-usuarios y despliegue de la v3 en la nube |
 | `v2.0.2` | 2026-12-08 | Corrección de `iniciar-local.ps1` (ruta del wallet) y lanzador `iniciar-local.cmd` |
 | `v2.0.1` | 2026-12-08 | Corrección de la cantidad de archivos de pruebas en la documentación |
 | `v2.0.0` | 2026-12-08 | **Semana 8:** el frontend consume los 3 microservicios, pruebas con Karma (496) y cobertura en SonarQube (99,0 %) |
 | `v1.1.0` | 2026-11-23 | Despliegue en la nube en [agora.ulloa.cc](https://agora.ulloa.cc) y pool de conexiones acotado para Oracle Always Free |
 | `v1.0.1` | 2026-11-21 | Imágenes publicadas en [Docker Hub](https://hub.docker.com/u/rodolfoulloa) y corrección del script de publicación |
 | `v1.0.0` | 2026-11-21 | Entrega de la semana 5 (ver [CHANGELOG](CHANGELOG.md)) |
+| `arquetipo-1.2.0` | 2026-12-11 | Arquetipo con JaCoCo y SonarQube en el proyecto generado |
 | `arquetipo-1.1.0` | 2026-11-21 | Arquetipo Maven usado para generar los 3 microservicios |
 
 ## Contenido
 
 1. [Arquitectura](#arquitectura)
-2. [Cumplimiento de la pauta](#cumplimiento-de-la-pauta) (semana 8 y semana 5)
+2. [Cumplimiento de la pauta](#cumplimiento-de-la-pauta) (EFT, semana 8 y semana 5)
 3. [Estructura del repositorio](#estructura-del-repositorio)
 4. [Arquetipo Maven](#arquetipo-maven)
 5. [Microservicios](#microservicios)
@@ -33,7 +35,7 @@ DSY2205 Desarrollo Full Stack III · **Experiencia 3 · Semana 8** · Actividad 
 10. [Docker y despliegue en la nube](#docker-y-despliegue-en-la-nube)
 11. [Git: Git Flow y Trunk Based Development](#git-git-flow-y-trunk-based-development)
 12. [Cómo ejecutar](#cómo-ejecutar)
-13. [Pruebas y cobertura (Karma y SonarQube)](#pruebas-y-cobertura-karma-y-sonarqube)
+13. [Pruebas y cobertura (Karma, JaCoCo y SonarQube)](#pruebas-y-cobertura-karma-jacoco-y-sonarqube)
 14. [Evidencias](#evidencias)
 15. [Entregables](#entregables)
 
@@ -61,12 +63,27 @@ flowchart LR
 
 ## Cumplimiento de la pauta
 
+### Semana 9: Evaluación Final Transversal (EFT)
+
+| # | Criterio | Pts | Dónde se cumple |
+|---|---|---|---|
+| 1 | Git colaborativo, patrón de diseño en el frontend y arquetipo en el backend | 5 | **Git Flow** con ramas `feature/*`, `release/*`, `hotfix/*` y tags en GitHub ([sección Git](#git-git-flow-y-trunk-based-development)). Frontend con **MVC + Facade**, Proxy, Observer, Strategy e Interceptor ([patrones](#patrones-de-diseño)). Los 3 microservicios generados con `microservicio-arquetipo`, que en esta entrega pasó a la **1.2.0** con JaCoCo y SonarQube ([arquetipo](#arquetipo-maven)) |
+| 2 | Frontend adaptado a 3 tamaños de pantalla | 5 | Bootstrap 5.3 con la **grilla de 12 columnas** (`col-12`, `col-md-*`, `col-lg-*`, `col-xl-*`): móvil, tablet y escritorio, con menú colapsable ([evidencias](#responsive-3-tamaños)) |
+| 3 | Todas las pantallas y formularios con validaciones (HTML + Angular) | 10 | Inicio de sesión, registro, recuperar contraseña y modificación de perfil, más 13 pantallas internas. Formularios reactivos con validaciones por campo y la **contraseña con 6 reglas** (largo de 8 a 20, mayúscula, minúscula, número, carácter especial y sin espacios), validadas también en ms-usuarios ([validaciones](#validaciones)) |
+| 4 | Diseño con CSS en toda la aplicación | 8 | Nombre, logo y paleta propios, tipografías, iconos por categoría e imágenes, aplicados a todas las pantallas ([diseño](#diseño)) |
+| 5 | Lógica de negocio con los 2 roles consumiendo las APIs del backend | 18 | `USUARIO` (publicar, comentar, reportar y editar su perfil) y `ADMIN` (panel, reportes, baneos, restauraciones, usuarios e historial), con guards. **Todos los datos vienen de los 3 microservicios** ([comunicación](#comunicación-con-los-microservicios)) |
+| 6 | Pruebas unitarias con 80 % de cobertura en SonarQube | 10 | **Frontend:** 496 pruebas con Karma, **99,0 %**. **Backend:** 315 pruebas con JUnit 5 y JaCoCo: ms-usuarios **97,4 %**, ms-foro **98,5 %** y ms-moderacion **98,6 %**. Los 4 proyectos con Quality Gate aprobado y 0 bugs, vulnerabilidades y code smells ([pruebas y cobertura](#pruebas-y-cobertura-karma-jacoco-y-sonarqube)) |
+| 7 | 3 microservicios Spring Boot con el arquetipo, comunicados con el frontend | 18 | `ms-usuarios` (usuarios, roles, inicio de sesión y recuperación), `ms-foro` (búsqueda, visualización, publicación y comentarios) y `ms-moderacion` (reportes, baneos y restauraciones de temas y comentarios por un administrador). Respuestas JSON y errores uniformes ([microservicios](#microservicios)) |
+| 8 | Microservicios integrados con Oracle Cloud | 10 | Los 3 usan **Oracle Autonomous Database** (Always Free) con wallet y mTLS, con CRUD mediante JPA ([base de datos](#base-de-datos-oracle)) |
+| 9 | Full Stack ejecutándose en el Cloud de Docker, con frontend y backend comunicados | 10 | Imágenes **3.0.0** en Docker Hub, ejecutadas en la nube: el frontend en **https://agora.ulloa.cc** consume las APIs públicas `agora-usuarios`, `agora-foro` y `agora-moderacion.ulloa.cc` ([despliegue](#docker-y-despliegue-en-la-nube)) |
+| 10 | Presentación en video (10 a 15 minutos) | 6 | Video en Kaltura: problema y diseño, patrones y arquetipo, despliegue en la nube y URL pública, conexión con Oracle Cloud, todas las funcionalidades de ambos roles y cobertura en SonarQube |
+
 ### Semana 8: *"Presentando el desarrollo Full Stack Final"*
 
 | # | Criterio | Pts | Dónde se cumple |
 |---|---|---|---|
 | 1 | Git colaborativo, patrón de diseño en el frontend y arquetipo en el backend | 10 | **Git Flow** con ramas `feature/*` (`feature/backend-pool-local`, `feature/frontend-api`, `feature/pruebas-karma-sonar`), `release/2.0.0` y tags en GitHub ([sección Git](#git-git-flow-y-trunk-based-development)). Frontend con **MVC + Facade**, Proxy, Observer, Strategy e Interceptor ([patrones](#patrones-de-diseño)). Los 3 microservicios generados con `microservicio-arquetipo` ([arquetipo](#arquetipo-maven)) |
-| 2 | Pruebas unitarias para verificar el 80 % de cobertura mediante SonarQube | 35 | **Karma + Jasmine: 496 pruebas** en 39 archivos, sin fallas. **SonarQube** (proyecto `agora-frontend`, en local): **99,0 % de cobertura** (100 % de líneas y 96,2 % de condiciones), 496 pruebas importadas, Quality Gate aprobado, **0 bugs, 0 vulnerabilidades y 0 code smells**. Ver [Pruebas y cobertura](#pruebas-y-cobertura-karma-y-sonarqube) y [evidencias](#semana-8-karma-y-sonarqube) |
+| 2 | Pruebas unitarias para verificar el 80 % de cobertura mediante SonarQube | 35 | **Karma + Jasmine: 496 pruebas** en 39 archivos, sin fallas. **SonarQube** (proyecto `agora-frontend`, en local): **99,0 % de cobertura** (100 % de líneas y 96,2 % de condiciones), 496 pruebas importadas, Quality Gate aprobado, **0 bugs, 0 vulnerabilidades y 0 code smells**. Ver [Pruebas y cobertura](#pruebas-y-cobertura-karma-jacoco-y-sonarqube) y [evidencias](#semana-8-karma-y-sonarqube) |
 | 3 | Los 3 microservicios con Spring Boot, el arquetipo y comunicados con el frontend mediante las APIs | 30 | `ms-usuarios`, `ms-foro` y `ms-moderacion` sobre Oracle. **El frontend consume los 3**: login, registro, recuperación y perfil (ms-usuarios); categorías, búsqueda, temas y comentarios (ms-foro); reportes, baneos, historial y panel (ms-moderacion). Ver [Comunicación con los microservicios](#comunicación-con-los-microservicios) |
 | 4 | Frontend y backend con las características solicitadas | 10 | 4 pantallas de acceso y 13 internas con validaciones (contraseña con **6 reglas**), 2 roles con guards, responsive con la grilla de 12 columnas, diseño propio, Bootstrap; backend con respuestas JSON y errores uniformes. Todo se ejecuta **en local, sin Docker** ([cómo ejecutar](#cómo-ejecutar)) |
 | 5 | Presentación en video (máximo 10 minutos) | 15 | Video en Kaltura: ejecución local del frontend y los 3 microservicios, pruebas con Karma, cobertura en SonarQube, funcionalidades de ambos roles y comunicación con el backend |
@@ -361,15 +378,15 @@ cd ms-moderacion; .\mvnw.cmd spring-boot:run
 cd frontend; npm install; npm start
 ```
 
-## Pruebas y cobertura (Karma y SonarQube)
+## Pruebas y cobertura (Karma, JaCoCo y SonarQube)
 
 | Componente | Herramienta | Pruebas |
 |---|---|---|
 | **Frontend** | **Karma + Jasmine** (Chrome sin interfaz) con cobertura de Istanbul | **496** en 39 archivos |
 | Arquetipo | Prueba de integración del arquetipo (`mvnw install`) | 21 (sobre el proyecto que genera) |
-| ms-usuarios | JUnit 5 + MockMvc + Mockito | 55 |
-| ms-foro | JUnit 5 + MockMvc + Mockito + MockRestServiceServer | 41 |
-| ms-moderacion | JUnit 5 + MockMvc + Mockito + MockRestServiceServer | 30 |
+| **ms-usuarios** | JUnit 5 + MockMvc + Mockito, cobertura con **JaCoCo** | **121** |
+| **ms-foro** | JUnit 5 + MockMvc + Mockito + MockRestServiceServer, **JaCoCo** | **105** |
+| **ms-moderacion** | JUnit 5 + MockMvc + Mockito + MockRestServiceServer, **JaCoCo** | **89** |
 | API contra Oracle | Postman/Newman | 111 solicitudes y 189 aserciones |
 
 ### Pruebas del frontend con Karma
@@ -409,11 +426,27 @@ npm run sonar                    # análisis en http://localhost:9000/dashboard?
 
 El reporte HTML de la cobertura queda en `frontend/coverage/frontend/index.html`.
 
-### Backend
+### Pruebas del backend con JaCoCo
+
+Cada microservicio tiene el plugin `jacoco-maven-plugin` en su `pom.xml`: `mvnw test` genera el reporte en `target/site/jacoco` y `mvnw verify` **falla si la cobertura de líneas baja del 80 %**. Las pruebas no necesitan Oracle ni red: servicios con Mockito, controladores con `@WebMvcTest` (incluidos los errores del `GlobalExceptionHandler`), clientes HTTP con `MockRestServiceServer` y la carga de datos iniciales con repositorios simulados.
+
+| Proyecto en SonarQube | Pruebas | Cobertura (SonarQube) | Líneas (JaCoCo) | Ramas (JaCoCo) | Quality Gate |
+|---|---|---|---|---|---|
+| `agora-ms-usuarios` | 121 | **97,4 %** | 99,1 % | 90,7 % | Aprobado |
+| `agora-ms-foro` | 105 | **98,5 %** | 98,3 % | 100 % | Aprobado |
+| `agora-ms-moderacion` | 89 | **98,6 %** | 98,7 % | 98,0 % | Aprobado |
+| `agora-frontend` | 496 | **99,0 %** | 100 % (Istanbul) | 96,2 % | Aprobado |
+
+Los 4 proyectos tienen **0 bugs, 0 vulnerabilidades, 0 code smells y 0 security hotspots**. El análisis del backend marcó una vulnerabilidad: las contraseñas de los usuarios de prueba estaban escritas en el código de `DatosIniciales`. Ahora vienen de `application.properties` (variables `CLAVE_DEMO_ADMIN` y `CLAVE_DEMO_USUARIO`).
 
 ```powershell
-cd ms-usuarios; .\mvnw.cmd test
+cd ms-usuarios                   # o ms-foro / ms-moderacion
+.\mvnw.cmd verify               # pruebas + reporte JaCoCo + umbral de 80 %
+$env:SONAR_TOKEN = "tu_token"
+.\mvnw.cmd org.sonarsource.scanner.maven:sonar-maven-plugin:5.1.0.4751:sonar
 ```
+
+Las propiedades `sonar.projectKey` y `sonar.coverage.jacoco.xmlReportPaths` ya están en cada `pom.xml`.
 
 ## Evidencias
 
@@ -511,4 +544,4 @@ SonarQube importa la cobertura y los resultados de las pruebas:
 
 - **ZIP** con el código fuente: frontend Angular, los 3 microservicios, los scripts de Oracle (`sql/`) y el código fuente del arquetipo. Sin `node_modules`, `target`, wallet ni credenciales.
 - **Repositorio Git:** https://github.com/rodolfoulloa/FS3_Exp2_S5_ForoEnLinea
-- **Video** en Kaltura (máximo 10 minutos): ejecución local, pruebas con Karma, cobertura en SonarQube y funcionalidades del frontend y del backend.
+- **Video** en Kaltura (10 a 15 minutos): problema y diseño, patrones y arquetipo, ejecución en la nube con la URL pública, conexión con Oracle Cloud, funcionalidades de ambos roles y cobertura en SonarQube del frontend y del backend.
