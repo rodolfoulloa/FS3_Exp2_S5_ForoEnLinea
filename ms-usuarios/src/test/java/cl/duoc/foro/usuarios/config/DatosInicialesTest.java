@@ -39,7 +39,7 @@ class DatosInicialesTest {
 
     @BeforeEach
     void setUp() {
-        datosIniciales = new DatosIniciales(rolRepository, usuarioRepository, passwordEncoder);
+        datosIniciales = new DatosIniciales(rolRepository, usuarioRepository, passwordEncoder, "Admin#2025", "Foro#2025");
     }
 
     @Test
